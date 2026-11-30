@@ -850,30 +850,36 @@ function detectFR(filename){
 }
 function detectModel(filename){
   const u = filename.toUpperCase();
-  // 정확한 코드 먼저 (긴 것 우선: SP2/SP3 전에 SP 걸리지 않도록 정렬)
-  const sorted = [...models].sort((a,b)=>b.nq.length-a.nq.length);
-  for(const m of sorted){
-    if(u.includes(m.nq.toUpperCase())) return m.nq;
-  }
-  // 파일명 별칭 → 코드 매핑
+  // 등록 차종과 별칭을 한 바구니에 넣고, 파일명에 들어 있는 것 중
+  // '가장 긴 표현'을 고른다. 더 구체적으로 쓴 쪽이 이긴다.
+  //   AX EV FRT  -> AX(2자) 보다 AX EV(5자) 가 이겨서 JX
+  //   NQ6 FRT    -> NQ(2자) 보다 NQ6(3자) 가 이겨서 NQ6
+  // 등록 차종을 먼저 훑으면 AX 가 AX EV 를 가로채고,
+  // 별칭을 먼저 훑으면 NQ 가 NQ6 을 가로챈다. 그래서 길이로 정한다.
+  const cands = [];
+  for(const mm of models) cands.push([mm.nq.toUpperCase(), mm.nq]);
   const aliases = [
     ['NQ5PE','NQ5'],['NQPE','NQ5'],['NQ5','NQ5'],['NQ','NQ5'],
     ['SP2PE','SP2'],['SP2','SP2'],
     ['SP3','SP3'],['1S','SP3'],
     ['OV1','OV1'],['X9','OV1'],
-    ['JX','JX'],['AX EV','JX'],
+    ['AX EV','JX'],['AXEV','JX'],['JX','JX'],
     ['AX','AX'],
   ];
-  for(const [alias,nq] of aliases){
-    if(u.includes(alias)) return nq;
+  for(const a of aliases) cands.push(a);
+  let best = null, bestLen = -1;
+  for(const [pat, nq] of cands){
+    if(pat && u.includes(pat) && pat.length > bestLen){ best = nq; bestLen = pat.length; }
   }
-  return null;
+  return best;
 }
 
 // ===== 브라우저 xlsx 파싱 (서버 없는 웹 모드용) =====
 // 서버쪽 alc_parse_file() 과 동일 규칙: UPG/CODE 헤더 찾고 +3행부터,
 // CODE 있는 행만, PART NO 공백->하이픈, PART-NAME 으로 F/R 판정
 function parseAlcSheet(rows){
+  // cell() 은 양끝 공백을 없앤다. PART NO 는 뒤 공백을 살려야 해서 따로 둔다.
+  const rawCell = (r,i)=> (r && r[i]!=null) ? String(r[i]) : '';
   const cell = (r,i)=> (r && r[i]!=null) ? String(r[i]).trim() : '';
   let header = -1;
   for(let i=0;i<rows.length;i++){
@@ -884,7 +890,9 @@ function parseAlcSheet(rows){
   for(let i=header+3;i<rows.length;i++){
     const code = cell(rows[i],1);
     if(!code) continue;
-    const partNo = cell(rows[i],2).replace(/ /g,'-');
+    // ERP 는 PART NO 를 16자 고정폭으로 읽는다. 뒤 공백(패딩)은 남겨야 한다.
+    // 앞 공백만 없애고 가운데 공백 하나만 하이픈으로 바꾼다. (서버 파서와 동일)
+    const partNo = rawCell(rows[i],2).replace(/^\s+/,'').replace(' ','-');
     const partName = cell(rows[i],6);
     out.push({code, partNo, fr: partName.includes('BUMPER ASSY-RR') ? 'R' : 'F'});
   }
@@ -1060,7 +1068,9 @@ async function doDownload(){
   if(!mergedRows.length){ toast('먼저 변환을 실행하세요'); return; }
   const nq = document.getElementById('convModel').value;
   const fname = 'alcup.txt';
-  const content = mergedRows.map(r=>[r.seq, r.nq, r.fr, r.code, r.partNo, r.series||''].join('\t')).join('\n');
+  // ERP 업로드는 Windows 줄바꿈(CRLF)이어야 한다. LF 로 보내면 ERP 가 거부한다.
+  // 서버 저장은 newline='' 이라 아래 CRLF 가 그대로 파일에 들어간다 (웹 다운로드도 동일).
+  const content = mergedRows.map(r=>[r.seq, r.nq, r.fr, r.code, r.partNo, r.series||''].join('\t')).join('\r\n') + '\r\n';
 
   if(HAS_SERVER && _cfg.saveFolder){
     try{
