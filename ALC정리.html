@@ -192,6 +192,7 @@
       <div class="nav-item active" onclick="showView('dash')"><span class="ic">🏠</span> 메인</div>
       <div class="nav-item" onclick="showView('conv')"><span class="ic">🔄</span> 변환 · 등록</div>
       <div class="nav-item" onclick="showView('settings')"><span class="ic">⚙️</span> 차종 설정</div>
+      <div class="nav-item" onclick="showView('edu')"><span class="ic">📚</span> 교육(인수인계)</div>
     </nav>
     <div class="side-foot">
       <div class="av" id="userAv">?</div>
@@ -349,6 +350,176 @@
       </div>
     </div>
 
+
+    <!-- ===== 교육(인수인계) ===== -->
+    <div class="view" id="view-edu">
+      <div class="page-h">
+        <button class="hamb" onclick="openSide()">☰</button>
+        <h1>📚 교육(인수인계)</h1>
+        <div class="sub">ASSY ALC 엑셀 → ERP 등록용 alcup.txt 만들기</div>
+      </div>
+
+      <div class="settings-wrap">
+
+        <!-- 이 도구가 하는 일 -->
+        <div class="sec" style="margin-bottom:14px">
+          <div class="sec-h">📌 이 도구가 하는 일</div>
+          <div style="padding:16px;font-size:14px;line-height:1.9">
+            기아에서 받은 <b>ASSY ALC 엑셀</b>을 ERP에 그대로 붙여넣을 수 있는
+            <b>alcup.txt</b>(탭 구분 텍스트)로 바꿔줍니다.<br>
+            <span style="color:var(--mut)">FRT·RR 파일을 함께 넣으면 FRT 먼저, RR 나중 순서로 순번을 이어 붙입니다.</span>
+            <div style="background:var(--hd);border-radius:8px;padding:12px 16px;margin-top:12px;font-size:13px">
+              파일 선택 <b style="color:#60a5fa">→</b> 차종·시리즈 지정 <b style="color:#60a5fa">→</b> ⚡변환 <b style="color:#60a5fa">→</b> 💾저장
+            </div>
+          </div>
+        </div>
+
+        <!-- 차종 코드 대조표 -->
+        <div class="sec" style="margin-bottom:14px">
+          <div class="sec-h">🚗 차종 코드 대조표</div>
+          <div style="padding:16px;overflow-x:auto">
+            <div style="font-size:13px;color:#f87171;background:var(--ngbg);border:1px solid #7f1d1d;border-radius:8px;padding:10px 14px;margin-bottom:14px">
+              ⚠️ <b>주의:</b> 화면에 보이는 차종과 <b>파일에 찍히는 코드가 다릅니다.</b>
+              SP3를 고르면 파일에는 <b>1S</b>로 들어갑니다. ERP가 그 코드를 쓰기 때문입니다.
+            </div>
+            <table style="width:100%;border-collapse:collapse;font-size:13px">
+              <thead><tr style="background:var(--hd2);color:var(--mut)">
+                <th style="padding:10px 14px;text-align:left;border-bottom:1px solid var(--bd)">화면 차종</th>
+                <th style="padding:10px 14px;text-align:left;border-bottom:1px solid var(--bd)">실제 차종명</th>
+                <th style="padding:10px 14px;text-align:left;border-bottom:1px solid var(--bd)">파일명에서 인식하는 표현</th>
+                <th style="padding:10px 14px;text-align:left;border-bottom:1px solid var(--bd)">파일에 찍히는 코드</th>
+              </tr></thead>
+              <tbody><tr style="border-bottom:1px solid var(--line)"><td style="padding:9px 14px"><b style="color:#60a5fa">NQ5</b></td><td style="padding:9px 14px">스포티지</td><td style="padding:9px 14px"><code style="background:var(--hd);padding:2px 7px;border-radius:5px;font-size:12px;color:#60a5fa">NQ5 / NQ5PE / NQPE / NQ</code></td><td style="padding:9px 14px"><b>NQ</b></td></tr><tr style="border-bottom:1px solid var(--line);background:var(--hd)"><td style="padding:9px 14px"><b style="color:#60a5fa">SP2</b></td><td style="padding:9px 14px">셀토스 (TH)</td><td style="padding:9px 14px"><code style="background:var(--hd);padding:2px 7px;border-radius:5px;font-size:12px;color:#60a5fa">SP2 / SP2PE</code></td><td style="padding:9px 14px"><b>SP2</b></td></tr><tr style="border-bottom:1px solid var(--line)"><td style="padding:9px 14px"><b style="color:#60a5fa">SP3</b></td><td style="padding:9px 14px">셀토스 풀체인지</td><td style="padding:9px 14px"><code style="background:var(--hd);padding:2px 7px;border-radius:5px;font-size:12px;color:#60a5fa">SP3 / 1S</code></td><td style="padding:9px 14px"><b>1S</b></td></tr><tr style="border-bottom:1px solid var(--line);background:var(--hd)"><td style="padding:9px 14px"><b style="color:#60a5fa">OV1</b></td><td style="padding:9px 14px">EV5</td><td style="padding:9px 14px"><code style="background:var(--hd);padding:2px 7px;border-radius:5px;font-size:12px;color:#60a5fa">OV1 / X9</code></td><td style="padding:9px 14px"><b>X9</b></td></tr><tr style="border-bottom:1px solid var(--line)"><td style="padding:9px 14px"><b style="color:#60a5fa">AX</b></td><td style="padding:9px 14px">캐스퍼</td><td style="padding:9px 14px"><code style="background:var(--hd);padding:2px 7px;border-radius:5px;font-size:12px;color:#60a5fa">AX</code></td><td style="padding:9px 14px"><b>AX</b></td></tr><tr style="border-bottom:1px solid var(--line);background:var(--hd)"><td style="padding:9px 14px"><b style="color:#60a5fa">JX</b></td><td style="padding:9px 14px">캐스퍼 EV</td><td style="padding:9px 14px"><code style="background:var(--hd);padding:2px 7px;border-radius:5px;font-size:12px;color:#60a5fa">JX / AX EV</code></td><td style="padding:9px 14px"><b>JX</b></td></tr></tbody>
+            </table>
+            <div style="font-size:12px;color:var(--mut);margin-top:12px;line-height:1.8">
+              · 출력코드는 <b>⚙️ 차종 설정</b>에서 바꿀 수 있습니다.<br>
+              · <b>SP2·JX는 출력코드가 따로 없어</b> 화면 이름 그대로 나갑니다. 달라야 하면 설정에서 넣어주세요.
+            </div>
+          </div>
+        </div>
+
+        <!-- 파일명 규칙 -->
+        <div class="sec" style="margin-bottom:14px">
+          <div class="sec-h">📁 파일명 규칙 (자동 감지)</div>
+          <div style="padding:16px;font-size:14px;line-height:1.9">
+            파일명만 보고 <b>차종</b>과 <b>FRT/RR</b>을 알아서 잡습니다.
+            <div style="background:var(--hd);border-radius:8px;padding:14px 16px;margin:12px 0;font-size:13px;line-height:2">
+              <b style="color:#60a5fa">NQ5 FRT</b> JW.xlsx &nbsp;→&nbsp; 차종 NQ5 · <b style="color:#60a5fa">FRT</b><br>
+              <b style="color:#a78bfa">NQ5 RR</b> 2 0827.xlsx &nbsp;→&nbsp; 차종 NQ5 · <b style="color:#a78bfa">RR</b>
+            </div>
+            <div style="font-size:13px;color:var(--mut);line-height:1.9">
+              · 파일명에 <b>RR</b>이 있으면 RR, 없으면 FRT로 봅니다.<br>
+              · 차종이 안 잡히면 변환 화면에서 직접 고르면 됩니다.
+            </div>
+            <div style="font-size:13px;color:#fbbf24;background:var(--hd);border-left:3px solid #fbbf24;border-radius:6px;padding:10px 14px;margin-top:12px">
+              파일명에 <b>RR</b>을 빼면 FRT로 잡힙니다. 받은 파일명을 함부로 바꾸지 마세요.
+            </div>
+          </div>
+        </div>
+
+        <!-- 변환 규칙 -->
+        <div class="sec" style="margin-bottom:14px">
+          <div class="sec-h">🔄 엑셀을 읽는 규칙</div>
+          <div style="padding:16px;font-size:14px;line-height:2">
+            <b>1.</b> <b>UPG</b> / <b>CODE</b> 가 나란히 있는 줄을 제목줄로 찾습니다.<br>
+            <b>2.</b> 그 줄에서 <b>3줄 아래</b>부터가 실제 데이터입니다.<br>
+            <b>3.</b> <b>CODE가 빈 줄은 건너뜁니다.</b> (빈 줄·합계 줄 제외)<br>
+            <b>4.</b> PART NO 안의 <b>공백은 하이픈(-)</b>으로 바꿉니다.
+            <span style="color:var(--mut);font-size:13px">— 86501 P1000BB2 → 86501-P1000BB2</span><br>
+            <b>5.</b> <b>PART-NAME</b>에 <b>BUMPER ASSY-RR</b>이 있으면 R, 아니면 F로 적습니다.
+            <div style="font-size:13px;color:#f87171;background:var(--ngbg);border:1px solid #7f1d1d;border-radius:8px;padding:10px 14px;margin-top:14px">
+              ⚠️ 제목줄(UPG/CODE)을 못 찾으면 <b>"헤더를 찾을 수 없습니다"</b>가 뜹니다.
+              기아 양식이 아니거나 다른 시트를 고른 경우입니다.
+            </div>
+          </div>
+        </div>
+
+        <!-- 출력 파일 -->
+        <div class="sec" style="margin-bottom:14px">
+          <div class="sec-h">💾 출력 파일 (alcup.txt)</div>
+          <div style="padding:16px;overflow-x:auto">
+            <div style="font-size:14px;line-height:1.9;margin-bottom:14px">
+              파일명은 항상 <b>alcup.txt</b>이고, 열은 <b>탭(Tab)</b>으로 나뉩니다.
+            </div>
+            <table style="width:100%;border-collapse:collapse;font-size:13px">
+              <thead><tr style="background:var(--hd2);color:var(--mut)">
+                <th style="padding:10px 14px;text-align:left;border-bottom:1px solid var(--bd)">열</th>
+                <th style="padding:10px 14px;text-align:left;border-bottom:1px solid var(--bd)">항목</th>
+                <th style="padding:10px 14px;text-align:left;border-bottom:1px solid var(--bd)">설명</th>
+              </tr></thead>
+              <tbody><tr style="border-bottom:1px solid var(--line)"><td style="padding:9px 14px"><b style="color:#60a5fa">1</b></td><td style="padding:9px 14px"><b>순번</b></td><td style="padding:9px 14px">1부터 연속. FRT 먼저, RR 나중</td></tr><tr style="border-bottom:1px solid var(--line);background:var(--hd)"><td style="padding:9px 14px"><b style="color:#60a5fa">2</b></td><td style="padding:9px 14px"><b>차종</b></td><td style="padding:9px 14px">설정의 <b>출력코드</b> (SP3면 1S)</td></tr><tr style="border-bottom:1px solid var(--line)"><td style="padding:9px 14px"><b style="color:#60a5fa">3</b></td><td style="padding:9px 14px"><b>F / R</b></td><td style="padding:9px 14px">파일명으로 자동 판정</td></tr><tr style="border-bottom:1px solid var(--line);background:var(--hd)"><td style="padding:9px 14px"><b style="color:#60a5fa">4</b></td><td style="padding:9px 14px"><b>CODE</b></td><td style="padding:9px 14px">엑셀 CODE 열 그대로</td></tr><tr style="border-bottom:1px solid var(--line)"><td style="padding:9px 14px"><b style="color:#60a5fa">5</b></td><td style="padding:9px 14px"><b>PART NO</b></td><td style="padding:9px 14px">엑셀 PART NO, 공백 → 하이픈</td></tr><tr style="border-bottom:1px solid var(--line);background:var(--hd)"><td style="padding:9px 14px"><b style="color:#60a5fa">6</b></td><td style="padding:9px 14px"><b>시리즈</b></td><td style="padding:9px 14px">변환 화면에서 입력 (예: 25)</td></tr></tbody>
+            </table>
+            <div style="background:var(--hd);border-radius:8px;padding:12px 16px;margin-top:14px;font-size:12px;font-family:monospace;line-height:1.9;overflow-x:auto;white-space:pre">1	NQ	F	B00B	86501-P1000BB2	25
+2	NQ	F	B00A	86501-P1000C7A	25
+3	NQ	R	Y01B	86601-CH010BB2	25</div>
+            <div style="font-size:13px;color:#fbbf24;background:var(--hd);border-left:3px solid #fbbf24;border-radius:6px;padding:10px 14px;margin-top:12px">
+              저장할 때마다 <b>같은 이름으로 덮어씁니다.</b> 이전 것이 필요하면 먼저 옮겨두세요.
+            </div>
+          </div>
+        </div>
+
+        <!-- 사용 순서 -->
+        <div class="sec" style="margin-bottom:14px">
+          <div class="sec-h">✅ 사용 순서</div>
+          <div style="padding:16px;font-size:14px;line-height:2.1">
+            <b>1.</b> <b>🔄 변환 · 등록</b> 으로 들어갑니다.<br>
+            <b>2.</b> <b>📂 파일 선택</b> — FRT·RR을 <b>같이</b> 고르면 한 파일로 합쳐집니다.<br>
+            <b>3.</b> <b>차종</b>이 맞는지 보고, <b>시리즈</b>(연식 두 자리, 예 <b>25</b>)를 확인합니다.<br>
+            <b>4.</b> <b>⚡ 변환</b> — 결과를 미리보기로 확인합니다.<br>
+            <b>5.</b> <b>💾 저장</b> — alcup.txt가 만들어집니다.<br>
+            <b>6.</b> <b>📄 메모장</b> 또는 <b>📊 엑셀</b>로 열어 확인하고 ERP에 올립니다.
+            <div style="font-size:13px;color:var(--mut);margin-top:14px;line-height:1.9">
+              차종을 고르면 설정에 저장된 시리즈가 자동으로 채워집니다. 그 자리에서 고쳐도 됩니다.
+            </div>
+          </div>
+        </div>
+
+        <!-- 두 가지 사용 방식 -->
+        <div class="sec" style="margin-bottom:14px">
+          <div class="sec-h">🖥️ 회사 PC와 웹의 차이</div>
+          <div style="padding:16px;overflow-x:auto">
+            <table style="width:100%;border-collapse:collapse;font-size:13px">
+              <thead><tr style="background:var(--hd2);color:var(--mut)">
+                <th style="padding:10px 14px;text-align:left;border-bottom:1px solid var(--bd)">　</th>
+                <th style="padding:10px 14px;text-align:left;border-bottom:1px solid var(--bd)">회사 PC (localhost:8767)</th>
+                <th style="padding:10px 14px;text-align:left;border-bottom:1px solid var(--bd)">웹 (포털)</th>
+              </tr></thead>
+              <tbody>
+                <tr style="border-bottom:1px solid var(--line)"><td style="padding:9px 14px"><b>파일 선택</b></td><td style="padding:9px 14px">ALC 폴더에서 목록으로</td><td style="padding:9px 14px">파일 선택창에서 직접</td></tr>
+                <tr style="border-bottom:1px solid var(--line);background:var(--hd)"><td style="padding:9px 14px"><b>저장 위치</b></td><td style="padding:9px 14px">정해둔 폴더에 바로</td><td style="padding:9px 14px">다운로드 폴더</td></tr>
+                <tr style="border-bottom:1px solid var(--line)"><td style="padding:9px 14px"><b>메모장·엑셀 열기</b></td><td style="padding:9px 14px">됨</td><td style="padding:9px 14px">안 됨 (버튼 없음)</td></tr>
+                <tr style="border-bottom:1px solid var(--line);background:var(--hd)"><td style="padding:9px 14px"><b>차종 설정</b></td><td style="padding:9px 14px">모두 같이 씀</td><td style="padding:9px 14px">쓰는 사람마다 따로</td></tr>
+              </tbody>
+            </table>
+            <div style="font-size:13px;color:var(--mut);margin-top:12px;line-height:1.9">
+              변환 결과는 <b>양쪽이 똑같습니다.</b> 편한 쪽으로 쓰시면 됩니다.
+            </div>
+          </div>
+        </div>
+
+        <!-- 문제 생겼을 때 -->
+        <div class="sec" style="margin-bottom:14px">
+          <div class="sec-h">🛠️ 이럴 땐 이렇게</div>
+          <div style="padding:16px;overflow-x:auto">
+            <table style="width:100%;border-collapse:collapse;font-size:13px">
+              <thead><tr style="background:var(--hd2);color:var(--mut)">
+                <th style="padding:10px 14px;text-align:left;border-bottom:1px solid var(--bd)">증상</th>
+                <th style="padding:10px 14px;text-align:left;border-bottom:1px solid var(--bd)">원인과 조치</th>
+              </tr></thead>
+              <tbody>
+                <tr style="border-bottom:1px solid var(--line)"><td style="padding:9px 14px"><b>헤더를 찾을 수 없습니다</b></td><td style="padding:9px 14px">기아 ALC 양식이 아닙니다. 받은 원본 파일이 맞는지 확인</td></tr>
+                <tr style="border-bottom:1px solid var(--line);background:var(--hd)"><td style="padding:9px 14px"><b>파싱 중에서 멈춤</b></td><td style="padding:9px 14px">그 파일을 엑셀이 열고 있거나 OneDrive 동기화 중입니다. 엑셀을 닫고 잠시 뒤 다시</td></tr>
+                <tr style="border-bottom:1px solid var(--line)"><td style="padding:9px 14px"><b>차종이 틀리게 잡힘</b></td><td style="padding:9px 14px">변환 화면에서 직접 고르면 됩니다</td></tr>
+                <tr style="border-bottom:1px solid var(--line);background:var(--hd)"><td style="padding:9px 14px"><b>파일 목록이 비어 있음</b></td><td style="padding:9px 14px">⚙️ 설정에서 ALC 폴더 경로 확인 (회사 PC 전용)</td></tr>
+                <tr style="border-bottom:1px solid var(--line)"><td style="padding:9px 14px"><b>사이트가 안 열림</b></td><td style="padding:9px 14px">회사 PC 서버가 꺼진 것입니다. PC를 다시 켜면 자동으로 올라옵니다</td></tr>
+                <tr style="border-bottom:1px solid var(--line);background:var(--hd)"><td style="padding:9px 14px"><b>차종이 1S가 아닌 SP3로 나감</b></td><td style="padding:9px 14px">⚙️ 설정에서 SP3 <b>출력코드</b>가 1S인지 확인</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    </div>
   </main>
 </div>
 
@@ -524,7 +695,7 @@ function showView(id){
   document.querySelectorAll('.view').forEach(v=>v.classList.remove('on'));
   document.getElementById('view-'+id).classList.add('on');
   document.querySelectorAll('.nav-item').forEach((n,i)=>{
-    n.classList.toggle('active', ['dash','conv','settings'][i]===id);
+    n.classList.toggle('active', ['dash','conv','settings','edu'][i]===id);
   });
   if(id==='dash') renderDash();
   if(id==='conv') renderConvModelSelect();
