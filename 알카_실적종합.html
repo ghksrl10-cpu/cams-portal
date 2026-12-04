@@ -471,6 +471,7 @@
             <div style="font-size:12px;color:#94a3b8;line-height:1.9">
               <div><b style="color:#e2e8f0">"1공장알카" / "1공장 캠스알카"</b> → K1 (출하장 모두 0)</div>
               <div><b style="color:#e2e8f0">"2공장 NQ5..." / "2공장알카"</b> → K2 (출하장 모두 0)</div>
+              <div><b style="color:#e2e8f0">2공장 + 차종 안 적힘</b> → NQ5 (2공장 차종이 하나뿐이라 자동. 2공장 차종이 늘면 확인 표시)</div>
               <div style="margin-top:6px"><b style="color:#e2e8f0">평동출하장 / 평동출고센터</b> → 평동=1</div>
               <div><b style="color:#e2e8f0">경산출하장 / 경산출고센터 / 경산</b> → 경산=1</div>
               <div><b style="color:#e2e8f0">충주출하장 / 충주출고센터</b> → 충주=1</div>
@@ -1052,7 +1053,9 @@ function gPairs(content,sender){
   }
   if(!pairCounts.size){
     // 카톡에 차종이 안 적힘(누락·오타·SP2 등) → 공장으로 추측하지 않고 '?' → 파싱 오류 칸에서 직접 고르게 (261109)
-    const v='?';
+    //  단, 2공장은 차종이 하나(NQ5 PE)뿐이라 그대로 넣는다 (261204 형님 확정). MQ6 등이 2공장에 추가되면 다시 '?'
+    const _t=content+sender,_k2=DB.발생2||['NQ5'];
+    const v=(/2공장/.test(_t)&&!/1공장/.test(_t)&&_k2.length===1)?_k2[0]:'?';
     const cnt=Math.max(1,cntNums(content)),ns=numsOf(content);
     if(/프런트|프런트범퍼|FRT|frt|프론트|프렌트/i.test(content)){pairCounts.set(v+'|FRT',cnt);pairNums.set(v+'|FRT',ns);}
     if(/리어|RR(?![A-Za-z0-9_])|몰딩/i.test(content)){pairCounts.set(v+'|RR',cnt);pairNums.set(v+'|RR',ns);}
