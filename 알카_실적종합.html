@@ -545,7 +545,7 @@
               <div><b style="color:#e2e8f0">디에프 "대기" / "추후 진행" 답변</b> → 뒤에 같은 번호 재신청 있으면 앞 건 삭제, 없으면 확인 표시</div>
               <div><b style="color:#e2e8f0">"2723(OV1) 3650(SP3)"</b> (번호 뒤 괄호에 차종) → 번호마다 그 차종으로</div>
               <div><b style="color:#e2e8f0">4자리 번호 + 6자리 바디넘버 같이</b> ("3770번 495485") → 1건</div>
-              <div><b style="color:#e2e8f0">"L.RH몰딩"</b> → 1건으로 넣고 확인 표시 (둘 다인지)</div>
+              <div><b style="color:#e2e8f0">"L.RH몰딩"</b> → 리어몰딩 1건 (L/R 구분 안 함)</div>
               <div><b style="color:#e2e8f0">비알 번호 여러 개 나열</b> → 각 1행씩</div>
               <div><b style="color:#e2e8f0">날짜는 신청일 기준</b> (처리일 아님)</div>
               <div><b style="color:#e2e8f0">FRT/RR 혼재</b> → 아이템별 행 분리</div>
@@ -1229,7 +1229,6 @@ function _buildRecs(content,sender,day,time,pcnt,recs){
       _skipped.push({done:false,day:old.일자,time:old._time,sender:old._sender,txt:old._txt,content:old._txt,pcnt:0,removed:[old],reason:`정정 메시지(${time} "${_oneLine(orig)}") → 앞 건 삭제 — ${old.일자}일 ${old.차종} ${old.아이템} ${old._num||''} 삭제됨`});
     }else flag('정정 메시지 — 앞에 잘못 신청한 건이 있으면 삭제');
   }
-  if(part==='리어몰딩'&&built.length===1&&/L\s*[.,/·]\s*RH|LH\s*[.,/·&]\s*RH|양쪽|좌우/i.test(content))flag('LH·RH 둘 다 달라는 건지 확인 (지금 1건)');
   return built;
 }
 function parseChat(text){
