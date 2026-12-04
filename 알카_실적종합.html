@@ -480,6 +480,7 @@
               <div><b style="color:#e2e8f0">기아오토큐 / 오토큐(원주/금천 등)</b> → 오토큐=1</div>
               <div><b style="color:#e2e8f0">목포항 / 수출항 / JWW번호</b> → 목포항=1</div>
               <div><b style="color:#e2e8f0">서비스센터 / ○○서비스 (각 지역, "센터" 없어도)</b> → 오토큐=1</div>
+              <div><b style="color:#e2e8f0">○○출하장 + 바디넘버</b> → 적힌 출하장 우선 (오토큐 아님)</div>
             </div>
           </div>
 
@@ -540,7 +541,11 @@
               <div><b style="color:#e2e8f0">그릴 (FRT/RR 안 적힘)</b> → FRT</div>
               <div><b style="color:#e2e8f0">"넘버플레이트 추가 / 3954 3931…"</b> (부품+번호+추가) → 신청으로 입력</div>
               <div><b style="color:#e2e8f0">"가지대차에 한번에 보내주세요"</b> (번호·차종·부품 없는 대차 지시) → 미입력</div>
-              <div><b style="color:#e2e8f0">"잘못 신청했습니다"</b> → 등록 시 확인 표시, 앞에 잘못 신청한 건 삭제</div>
+              <div><b style="color:#e2e8f0">"잘못 신청했습니다"</b> → 같은 날 같은 품목 직전 건을 지우고 이 건으로 (확인 표시)</div>
+              <div><b style="color:#e2e8f0">디에프 "대기" / "추후 진행" 답변</b> → 뒤에 같은 번호 재신청 있으면 앞 건 삭제, 없으면 확인 표시</div>
+              <div><b style="color:#e2e8f0">"2723(OV1) 3650(SP3)"</b> (번호 뒤 괄호에 차종) → 번호마다 그 차종으로</div>
+              <div><b style="color:#e2e8f0">4자리 번호 + 6자리 바디넘버 같이</b> ("3770번 495485") → 1건</div>
+              <div><b style="color:#e2e8f0">"L.RH몰딩"</b> → 1건으로 넣고 확인 표시 (둘 다인지)</div>
               <div><b style="color:#e2e8f0">비알 번호 여러 개 나열</b> → 각 1행씩</div>
               <div><b style="color:#e2e8f0">날짜는 신청일 기준</b> (처리일 아님)</div>
               <div><b style="color:#e2e8f0">FRT/RR 혼재</b> → 아이템별 행 분리</div>
@@ -989,7 +994,10 @@ function gG(c){
   if(gL(c))return '기아'; // 출하장 건 귀책 미표기 → 기아 (261204 형님 확정)
   return '캠스';
 }
-function gL(c){for(const[n,ks] of LOCATION_MAP)for(const k of ks)if(c.includes(k))return n;return null;}
+function gL(c){
+  // "○○출하장/출고센터"가 적혀 있으면 그게 우선 ("(덕평출하장) 바디넘버 093406" → 덕평, 오토큐 아님 — 261204)
+  for(const[n,ks] of LOCATION_MAP)for(const k of ks)if(/출하장|출고센터/.test(k)&&c.includes(k))return n;
+  for(const[n,ks] of LOCATION_MAP)for(const k of ks)if(c.includes(k))return n;return null;}
 function gD(c){for(const[n,ks] of DEFECTS)for(const k of ks)if(c.includes(k))return n;return '';}
 function isSingle(c){
   if(gExtra(c))return true;
@@ -1029,13 +1037,15 @@ function cntNums(s){
   const clean=s.replace(/\d+\/\d+일자?/g,'');
   const n4=(clean.match(/\b\d{4}\b/g)||[]).length;
   const n3=(clean.match(/\b\d{3}\b(?=\s*[,번])/g)||[]).length;
-  const n6=(clean.match(/\b\d{6}\b/g)||[]).length; // 6자리 차대번호 (096013, X9W 067639 — 261204)
+  // 6자리 차대번호 (096013, X9W 067639) — 4자리 번호가 같이 있으면 같은 차의 바디넘버라 안 센다 (3770번 495485 — 261204)
+  const n6=(n4+n3)?0:(clean.match(/\b\d{6}\b/g)||[]).length;
   return n4+n3+n6;
 }
 function numsOf(s){
   // cntNums와 같은 기준으로 번호 자체를 뽑는다 (취소 번호·중복 확인용)
   const clean=s.replace(/\d+\/\d+일자?/g,'');
-  return [...(clean.match(/\b\d{4}\b/g)||[]),...(clean.match(/\b\d{3}\b(?=\s*[,번])/g)||[]),...(clean.match(/\b\d{6}\b/g)||[])];
+  const a=[...(clean.match(/\b\d{4}\b/g)||[]),...(clean.match(/\b\d{3}\b(?=\s*[,번])/g)||[])];
+  return a.length?a:(clean.match(/\b\d{6}\b/g)||[]);
 }
 // 번호가 하나도 없고 "2대"처럼 대수만 적혔으면 그 대수만큼 (261204)
 function _cntOrDae(seg,content){
@@ -1049,6 +1059,19 @@ function countChassis(line){
 }
 const _VEH_RE=/NQ\s*PE|NQ5|NQ(?![A-Z0-9])|OV1|OV(?![A-Z0-9])|SP3|SP\s*2|셀토스/i;
 function gPairs(content,sender){
+  // "프런트범퍼 2723(OV1)3650(SP3) 리어범퍼 3158(SP3).3216(OV1)" — 번호 뒤 괄호에 차종 (261204)
+  const pv=[...content.matchAll(/(\d{4})\s*\(\s*(NQ\s*PE|NQ5|OV1|SP3|SP\s*2)\s*\)/gi)];
+  if(pv.length>=2){
+    const m2=new Map();
+    for(const m of pv){
+      const b=content.slice(0,m.index);
+      const lf=Math.max(-1,...[...b.matchAll(/프런트|FRT|프론트|프렌트/gi)].map(x=>x.index));
+      const lr=Math.max(-1,...[...b.matchAll(/리어|RR(?![A-Za-z0-9_])/gi)].map(x=>x.index));
+      const k=normV(m[2])+'|'+(lf>lr?'FRT':lr>lf?'RR':'?');
+      const e=m2.get(k)||[0,[]];e[0]++;e[1].push(m[1]);m2.set(k,e);
+    }
+    return [...m2.entries()].map(([k,[c,ns]])=>[...k.split('|'),c,ns,true]);
+  }
   // 차종만 있고 번호가 없는 줄 + 다음 줄에 번호만 있으면 한 줄로 본다
   // 예) "2공장 NQ5 PE \n(리어) 범퍼 0941, 0937 두대" → 2건 (261026 1건으로 집계되던 문제)
   const lines=[];
@@ -1192,13 +1215,25 @@ function _buildRecs(content,sender,day,time,pcnt,recs){
   if(nw){const n={'한':1,'두':2,'세':3,'네':4,'다섯':5}[nw[1]]||+nw[1];if(n&&n!==built.length)flag(`"${nw[0]}"인데 ${built.length}건`);}
   if(!loc&&/출하장|출고센터|서비스/.test(content))flag('출하장 언급 있는데 출하장 칸 비어 있음');
   if(/SP\s*2/i.test(content))flag('카톡에 SP2로 적힘 — SP3로 넣음');
-  if(/잘\s*못\s*(?:신청|보냈|요청)/.test(content))flag('정정 메시지 — 앞에 잘못 신청한 건이 있으면 삭제');
+  // "RH로 몰딩만 하나만보내주세요 잘 못 신청했습니다" → 같은 날 같은 품목 직전 건을 지우고 이 건이 대신한다 (261204 형님 확정)
+  if(/잘\s*못\s*(?:신청|보냈|요청)/.test(content)){
+    let fi=-1;
+    for(let ri=recs.length-1;ri>=0;ri--){const x=recs[ri];if(x.일자===day&&(x['단품만 요청']||'')===part&&(built[0].차종==='?'||x.차종===built[0].차종)){fi=ri;break;}}
+    if(fi>=0){
+      const old=recs.splice(fi,1)[0];
+      built.forEach(r=>{if(r.차종==='?'){r.차종=old.차종;r.발생=old.발생;}if(r.아이템==='?')r.아이템=old.아이템;if(!r._num)r._num=old._num;r._flags=r._flags.filter(f=>!f.startsWith('번호 없음'));});
+      flag(`정정 — 앞 건(${old._time} ${old._sender} ${old.차종} ${old.아이템} ${old._num||''} ${part||'ASSY'})을 지우고 이 건으로 바꿈`);
+      _skipped.push({done:false,day:old.일자,time:old._time,sender:old._sender,txt:old._txt,content:old._txt,pcnt:0,removed:[old],reason:`정정 메시지(${time} "${_oneLine(orig)}") → 앞 건 삭제 — ${old.일자}일 ${old.차종} ${old.아이템} ${old._num||''} 삭제됨`});
+    }else flag('정정 메시지 — 앞에 잘못 신청한 건이 있으면 삭제');
+  }
+  if(part==='리어몰딩'&&built.length===1&&/L\s*[.,/·]\s*RH|LH\s*[.,/·&]\s*RH|양쪽|좌우/i.test(content))flag('LH·RH 둘 다 달라는 건지 확인 (지금 1건)');
   return built;
 }
 function parseChat(text){
   const recs=[],lines=text.trim().split('\n');
   let day=null,i=0;
   _altIdx=0;_skipped=[];
+  let lastBuilt=[];
   const photos={}; // 발신자별 직전 연속 사진 장수
   const skip=(o)=>_skipped.push(Object.assign({done:false},o));
   while(i<lines.length){
@@ -1228,6 +1263,13 @@ function parseChat(text){
         }
         const rule=kind==='보류'?'예외 처리: "알카 보류" → 미입력':'예외 처리: "취소" 포함 메시지 → 삭제';
         skip({...base,removed,reason:removed.length?`${rule} — ${removed.map(r=>`${r.일자}일 ${r.차종} ${r.아이템} ${r._num||''} (${r._time})`).join(', ')} 삭제됨`:`${rule} — 삭제할 건을 못 찾음 (조건부 취소면 무시)`});
+        continue;
+      }
+      // 디에프가 "대기", "추후 진행"으로 답하면 직전 신청 건은 보류 — 뒤에 같은 번호로 재신청되면 앞 건 삭제, 아니면 확인 표시 (11일 2362… → 12일 8대 재신청, 261204)
+      if(day&&isDF&&/대기|추후/.test(content)&&!/출고|출하/.test(content)){
+        const live=lastBuilt.filter(r=>recs.includes(r));
+        const h={day,time:mm[2],txt:_oneLine(content)};live.forEach(r=>{r._held=h;});
+        lastBuilt=[];
         continue;
       }
       // 번호만 따로 보냄 ("7347입니다", "1301번 입니다") → 같은 사람 당일 직전 건이 번호 없으면 거기에 붙인다 (261204)
@@ -1265,12 +1307,26 @@ function parseChat(text){
       }
       if(day&&isAlka(content,sender)){
         // 사진 N장은 한 건을 여러 각도로 찍은 것 — 건수 복제 안 함 (2026-09-04)
-        recs.push(..._buildRecs(content,sender,day,mm[2],pcnt,recs));
+        const b=_buildRecs(content,sender,day,mm[2],pcnt,recs);
+        recs.push(...b);lastBuilt=b;
       }
       continue;
     }
     i++;
   }
+  // 디에프 보류 건 정리
+  const heldGroups=new Map();
+  for(let ri=recs.length-1;ri>=0;ri--){
+    const r=recs[ri];if(!r._held)continue;
+    const later=recs.slice(ri+1).find(x=>x._num&&x._num===r._num&&x.차종===r.차종&&x.아이템===r.아이템);
+    if(later){
+      recs.splice(ri,1);
+      const g=heldGroups.get(r._held)||{r,later,removed:[]};g.removed.unshift(r);heldGroups.set(r._held,g);
+    }else r._flags.push(`디에프 답변 "${r._held.txt}" (${r._held.day}일 ${r._held.time}) — 실제로 나갔는지 확인`);
+  }
+  for(const [h,g] of heldGroups)_skipped.push({done:false,day:g.r.일자,time:g.r._time,sender:g.r._sender,txt:g.r._txt,content:g.r._txt,pcnt:0,removed:g.removed,
+    reason:`디에프 "${h.txt}" (${h.day}일 ${h.time}) 후 ${g.later.일자}일 ${g.later._time}에 재신청 → 앞 건 삭제 — ${g.removed.map(r=>r._num).join(', ')} (${g.removed.length}건)`});
+  _skipped.sort((a,b)=>(a.day||0)-(b.day||0));
   return recs;
 }
 
