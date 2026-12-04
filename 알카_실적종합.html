@@ -538,7 +538,7 @@
               <div><b style="color:#e2e8f0">"2637번 사양이 SP3 이네요"</b> → 그 번호 건 차종을 SP3로 바꿈</div>
               <div><b style="color:#e2e8f0">6자리 차대번호 (096013, X9W 067639)</b> → 번호로 인정</div>
               <div><b style="color:#e2e8f0">번호 없이 "2대"</b> → 2건</div>
-              <div><b style="color:#e2e8f0">그릴 (FRT/RR 안 적힘)</b> → FRT</div>
+              <div><b style="color:#e2e8f0">그릴 / 넘버플레이트 (FRT/RR 안 적힘)</b> → FRT (FRT에만 있음)</div>
               <div><b style="color:#e2e8f0">"넘버플레이트 추가 / 3954 3931…"</b> (부품+번호+추가) → 신청으로 입력</div>
               <div><b style="color:#e2e8f0">"가지대차에 한번에 보내주세요"</b> (번호·차종·부품 없는 대차 지시) → 미입력</div>
               <div><b style="color:#e2e8f0">"잘못 신청했습니다"</b> → 같은 날 같은 품목 직전 건을 지우고 이 건으로 (확인 표시)</div>
@@ -1169,6 +1169,7 @@ function _buildRecs(content,sender,day,time,pcnt,recs){
   // 단, 공장(1공장/2공장)이 적힌 메시지는 새 신청이므로 차종을 상속하지 않고 '?'로 남긴다
   const noPlant=defVeh(content,sender)==='?';
   for(const p of pairs)if(p[1]==='?'&&/그릴/.test(content))p[1]='FRT'; // 그릴은 앞범퍼에만 (261204)
+  for(const p of pairs)if(p[1]==='?'&&part==='넘버플레이트')p[1]='FRT'; // 넘버플레이트는 FRT만 있음 (261204 형님 확정)
   for(const p of pairs){
     if(p[0]==='?'||p[1]==='?'){
       for(let ri=recs.length-1;ri>=0;ri--){
@@ -1234,7 +1235,9 @@ function parseChat(text){
   let day=null,i=0;
   _altIdx=0;_skipped=[];
   let lastBuilt=[];
-  const photos={}; // 발신자별 직전 연속 사진 장수
+  const photos={}; // 발신자별 직전 연속 사진 {n,day,min}
+  const lastMsg={}; // 발신자별 직전 메시지 {day,min,recs}
+  const toMin=t=>{const m=t.match(/(오전|오후)\s*(\d+):(\d+)/);return m?((+m[2]%12)+(m[1]==='오후'?12:0))*60+ +m[3]:0;};
   const skip=(o)=>_skipped.push(Object.assign({done:false},o));
   while(i<lines.length){
     const line=lines[i].trim();
@@ -1247,8 +1250,17 @@ function parseChat(text){
       while(j<lines.length){const nl=lines[j].trim();if(/^\[.+?\] \[/.test(nl)||/^\d{4}년 \d/.test(nl))break;if(nl&&nl!=='메시지가 삭제되었습니다')content+='\n'+nl;j++;}
       i=j;
       const pm=content.trim().match(/^사진(?:\s*(\d+)\s*장)?$/);
-      if(pm){photos[sender]=(photos[sender]||0)+(pm[1]?+pm[1]:1);continue;}
-      const pcnt=photos[sender]||0;photos[sender]=0;
+      // 사진은 바로 앞(2분 이내) 같은 사람 신청에 붙이고, 없으면 바로 뒤(5분 이내) 신청에 붙인다
+      //  (예전엔 메시지 뒤에 올린 사진이 며칠 뒤 다음 신청에 붙음 — 12일 사진 10장 → 16일 5603, 261204)
+      const now=toMin(mm[2]);
+      if(pm){
+        const n=pm[1]?+pm[1]:1,lm=lastMsg[sender];
+        if(lm&&lm.day===day&&now-lm.min<=2&&lm.recs.some(r=>recs.includes(r)))lm.recs.forEach(r=>{r._photos=(r._photos||0)+n;});
+        else{const ph=photos[sender];photos[sender]={n:(ph&&ph.day===day?ph.n:0)+n,day,min:now};}
+        continue;
+      }
+      const ph=photos[sender];const pcnt=(ph&&ph.day===day&&now-ph.min<=5)?ph.n:0;delete photos[sender];
+      lastMsg[sender]={day,min:now,recs:[]};
       // 취소 / 알카 보류: 번호가 적혀 있으면 그 번호 건을, 없으면 같은 사람 당일 마지막 건을 뺀다
       //  (예전엔 번호가 있어도 마지막 건을 빼서 "7407 취소"에 엉뚱한 건이 빠짐 — 261006)
       const isDF=sender.startsWith('디에프_');
@@ -1308,7 +1320,7 @@ function parseChat(text){
       if(day&&isAlka(content,sender)){
         // 사진 N장은 한 건을 여러 각도로 찍은 것 — 건수 복제 안 함 (2026-09-04)
         const b=_buildRecs(content,sender,day,mm[2],pcnt,recs);
-        recs.push(...b);lastBuilt=b;
+        recs.push(...b);lastBuilt=b;lastMsg[sender].recs=b;
       }
       continue;
     }
