@@ -1188,7 +1188,7 @@ function _buildRecs(content,sender,day,time,pcnt,recs){
     for(let ci=0;ci<cnt;ci++){
       const def=rawDef?rawDef:(g==='캠스'?(_altIdx++%2===0?'도장':'찍힘'):'');
       const bal=(DB.발생2||['NQ5']).includes(vm)?2:1;
-      const r={일자:day,발생:bal,차종:vm,아이템:item,귀책:g,...locCols,'단품만 요청':part,'불량 사유':def,_sender:sender,_time:time,_photos:pcnt,_num:(nums||[])[ci]||'',_txt:txt,_flags:[]};
+      const r={일자:day,발생:bal,차종:vm,아이템:item,귀책:g,...locCols,'단품만 요청':part,'불량 사유':def,_sender:sender,_time:time,_photos:pcnt,_num:(nums||[])[ci]||'',_txt:txt,_flags:[],_notes:[]};
       if(p.inhV)r._flags.push(`차종이 안 적혀 있어 앞 건 차종(${vm})을 이어받음`);
       if(p.inhI)r._flags.push(`FRT/RR이 안 적혀 있어 앞 건(${item})을 이어받음`);
       else if(!sure&&vm!=='?'&&item!=='?')r._flags.push(`FRT/RR이 차종 옆에 없어 ${item}로 추정`);
@@ -1196,6 +1196,8 @@ function _buildRecs(content,sender,day,time,pcnt,recs){
     }
   }
   const flag=msg=>built.forEach(r=>r._flags.push(msg));
+  // 형님이 정한 규칙대로 자동 처리된 건 알림만 남기고 빨간 박스에는 안 띄운다 (261204)
+  const note=msg=>built.forEach(r=>r._notes.push(msg));
   const assyMark=/앗세이|ASSY|BPR|전장\s*[제재]외|아세이|페이스/i.test(content);
   if(cntNums(content)===0&&!(loc&&assyMark)&&!single)
     flag(recs.some(r=>r.일자===day&&r._sender===sender)?'번호 없음 — 앞 건 부연(배송·장착 지시)인지 확인':'번호 없음');
@@ -1208,14 +1210,14 @@ function _buildRecs(content,sender,day,time,pcnt,recs){
     else if(/귀책.{0,6}(?:불분명|확인|미정)/.test(content))flag(`카톡에 귀책 불분명·확인 필요 — ${g}(추정)로 넣음`);
     else if(!single&&!loc)flag(`귀책 표기 없음 — ${g}로 넣음`);
   }
-  if(EXTRA_PARTS.includes(part))flag(`목록 외 품목(${part}) — 단품 기타로 넣음`);
+  if(EXTRA_PARTS.includes(part))note(`목록 외 품목(${part}) — 단품 기타로 넣음`);
   else if(part&&/알카\s*(신청|요청)|R\/?C\s*신청|~\s*RC/i.test(content))flag(`'${part}' 단품으로 넣었는데 알카/RC 신청 문구 — 단품인지 ASSY인지 확인`);
   const only=content.match(/([가-힣A-Za-z]+)\s*만\s*(?:하나만?\s*)?보내/);
   if(only&&!/몰딩|스키드|가니쉬|그릴|페이스/.test(only[1])&&!EXTRA_PARTS.includes(part))flag(`'${only[1]}' 단품 — 등록 대상인지 확인`);
   const nw=content.match(/(\d+|한|두|세|네|다섯)\s*대(?!차)/);
   if(nw){const n={'한':1,'두':2,'세':3,'네':4,'다섯':5}[nw[1]]||+nw[1];if(n&&n!==built.length)flag(`"${nw[0]}"인데 ${built.length}건`);}
   if(!loc&&/출하장|출고센터|서비스/.test(content))flag('출하장 언급 있는데 출하장 칸 비어 있음');
-  if(/SP\s*2/i.test(content))flag('카톡에 SP2로 적힘 — SP3로 넣음');
+  if(/SP\s*2/i.test(content))note('카톡에 SP2로 적힘 — SP3로 넣음');
   // "RH로 몰딩만 하나만보내주세요 잘 못 신청했습니다" → 같은 날 같은 품목 직전 건을 지우고 이 건이 대신한다 (261204 형님 확정)
   if(/잘\s*못\s*(?:신청|보냈|요청)/.test(content)){
     let fi=-1;
@@ -1292,7 +1294,7 @@ function parseChat(text){
         if(tgt){
           tgt._num=onlyNum[1];
           tgt._flags=tgt._flags.filter(f=>!f.startsWith('번호 없음'));
-          tgt._flags.push(`번호 ${onlyNum[1]} — 다음 메시지(${mm[2]})에서 붙임`);
+          (tgt._notes||(tgt._notes=[])).push(`번호 ${onlyNum[1]} — 다음 메시지(${mm[2]})에서 붙임`);
           skip({...base,reason:`번호만 있는 메시지 → ${tgt.일자}일 ${tgt.차종} ${tgt.아이템} (${tgt._time}) 건에 번호로 붙임`});
         }else skip({...base,reason:'번호만 있는 메시지 — 붙일 앞 건(같은 사람·같은 날·번호 없는 건)이 없음 → 등록 안 함'});
         continue;
@@ -1305,7 +1307,7 @@ function parseChat(text){
         if(hit){
           const ov=hit.차종;hit.차종=nv;
           if(hit.발생===1||hit.발생===2)hit.발생=(DB.발생2||['NQ5']).includes(nv)?2:1;
-          hit._flags.push(`사양 정정 (${hit.일자===day?'':day+'일 '}${mm[2]} "${_oneLine(content)}") — ${ov}→${nv}로 바꿈`);
+          (hit._notes||(hit._notes=[])).push(`사양 정정 (${hit.일자===day?'':day+'일 '}${mm[2]} "${_oneLine(content)}") — ${ov}→${nv}로 바꿈`);
           skip({...base,reason:`사양 정정 → ${hit.일자}일 ${sy[1]}번 차종 ${ov}→${nv}로 바꿈`});
         }else skip({...base,reason:`사양 정정인데 ${sy[1]}번 건을 못 찾음 → 직접 확인`});
         continue;
@@ -1356,12 +1358,17 @@ function saveRecords(){
   const y=document.getElementById('regY').value||'26';
   const m=document.getElementById('regM').value||'5';
   const key=y+'년'+m+'월';
+  const unk=_parsed.filter(r=>r.차종==='?'||r.아이템==='?').length;
+  if(unk&&!confirm(`차종 또는 FRT/RR이 '?'인 건이 ${unk}건 있습니다. 그대로 저장할까요?`))return;
   if(DB.months[key]&&!confirm(`${key} 데이터가 이미 있습니다. 덮어씌울까요?`))return;
-  // 화면 확인용 필드(카톡 원문·확인 사유)는 저장하지 않는다 (클라우드 1MB 한도)
-  _parsed.forEach(r=>{delete r._txt;delete r._flags;delete r._ok;});
+  // 화면 확인용 필드(카톡 원문·확인 사유·알림·보류)는 저장하지 않는다 (클라우드 1MB 한도)
+  _parsed.forEach(r=>{delete r._txt;delete r._flags;delete r._notes;delete r._held;});
   DB.months[key]=_parsed;
   saveDB();
   refreshMonSel('mainMonSel');
+  // 저장했으면 확인 칸은 닫는다 (예전엔 저장 후에도 빨간 박스가 그대로 남아 있었음 — 261204)
+  _parsed.forEach(r=>{r._ok=true;});_skipped=[];showPreview('저장됨');
+  _parsed.forEach(r=>{delete r._ok;});
   alert(`${key} 저장 완료 (${_parsed.length}건)`);
 }
 function clearReg(){
@@ -1458,7 +1465,7 @@ function showPreview(src){
     if(r._num&&dupCnt[dk(r)]>1)a.push(`${r._num}번이 ${dupCnt[dk(r)]}건 — 재신청인지 같은 건인지 확인`);
     return a;
   };
-  const errs=_parsed.map((r,i)=>({r,i})).filter(({r})=>r.차종==='?'||r.아이템==='?'||reasons(r).length);
+  const errs=_parsed.map((r,i)=>({r,i})).filter(({r})=>!r._ok&&(r.차종==='?'||r.아이템==='?'||reasons(r).length));
   const warnBox=document.getElementById('parseWarn');
   if(errs.length){
     const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
