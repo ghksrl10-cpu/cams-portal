@@ -542,7 +542,7 @@
               <div><b style="color:#e2e8f0">"넘버플레이트 추가 / 3954 3931…"</b> (부품+번호+추가) → 신청으로 입력</div>
               <div><b style="color:#e2e8f0">"가지대차에 한번에 보내주세요"</b> (번호·차종·부품 없는 대차 지시) → 미입력</div>
               <div><b style="color:#e2e8f0">"잘못 신청했습니다"</b> → 같은 날 같은 품목 직전 건을 지우고 이 건으로 (확인 표시)</div>
-              <div><b style="color:#e2e8f0">디에프 "대기" / "추후 진행" 답변</b> → 뒤에 같은 번호 재신청 있으면 앞 건 삭제, 없으면 확인 표시</div>
+              <div><b style="color:#e2e8f0">디에프 "대기" / "추후 진행" 답변</b> → 뒤에 같은 번호 재신청 있으면 앞 건 삭제. 재신청 없으면 "추후 진행"은 나간 것으로 입력, "대기"는 확인 표시</div>
               <div><b style="color:#e2e8f0">"2723(OV1) 3650(SP3)"</b> (번호 뒤 괄호에 차종) → 번호마다 그 차종으로</div>
               <div><b style="color:#e2e8f0">4자리 번호 + 6자리 바디넘버 같이</b> ("3770번 495485") → 1건</div>
               <div><b style="color:#e2e8f0">"L.RH몰딩"</b> → 리어몰딩 1건 (L/R 구분 안 함)</div>
@@ -1335,6 +1335,9 @@ function parseChat(text){
     if(later){
       recs.splice(ri,1);
       const g=heldGroups.get(r._held)||{r,later,removed:[]};g.removed.unshift(r);heldGroups.set(r._held,g);
+    }else if(/추후/.test(r._held.txt)){
+      // "추후 진행" 후 재신청이 없으면 나중에 나간 것으로 본다 (10일 1689 — 261204 형님 확정)
+      (r._notes||(r._notes=[])).push(`디에프 "추후 진행" (${r._held.day}일 ${r._held.time}) — 재신청 없어 나간 것으로 봄`);
     }else r._flags.push(`디에프 답변 "${r._held.txt}" (${r._held.day}일 ${r._held.time}) — 실제로 나갔는지 확인`);
   }
   for(const [h,g] of heldGroups)_skipped.push({done:false,day:g.r.일자,time:g.r._time,sender:g.r._sender,txt:g.r._txt,content:g.r._txt,pcnt:0,removed:g.removed,
