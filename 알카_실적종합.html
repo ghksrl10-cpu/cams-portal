@@ -808,7 +808,10 @@ function toggleNav(open){
 }
 
 // ─── 월 관리 ─────────────────────────────────────────────
-function monthList(){return Object.keys(DB.months).sort();}
+// '26년10월'을 글자로 비교하면 1월보다 앞에 온다 → 숫자로 비교 (10월이 표 맨 위에 붙고 누계가 틀어지던 문제 — 261204)
+function monKey(m){const x=String(m).match(/(\d+)년\s*(\d+)월/);return x?(+x[1])*100+(+x[2]):0;}
+const monCmp=(a,b)=>monKey(a)-monKey(b);
+function monthList(){return Object.keys(DB.months).sort(monCmp);}
 function refreshMonSel(id){
   const sel=document.getElementById(id),cur=sel.value,months=monthList();
   sel.innerHTML=months.map(m=>`<option value="${m}">${m}</option>`).join('')||'<option value="">(등록 없음)</option>';
@@ -935,7 +938,7 @@ function renderHist(curMon){
     }
   }
   const allMons=new Set([...Object.keys(autoAmt),...Object.keys(DB.histAmounts?.캠스||{}),...Object.keys(DB.histAmounts?.기아||{}),...Object.keys(DB.histAmounts?.부영||{})]);
-  const sorted=[...allMons].sort();
+  const sorted=[...allMons].sort(monCmp);
   const byYear={};
   for(const m of sorted){const yr=m.slice(0,2);if(!byYear[yr])byYear[yr]=[];byYear[yr].push(m);}
   let html=`<thead><tr><th>월</th><th>캠스</th><th>기아</th><th>부영</th></tr></thead><tbody>`;
@@ -1912,7 +1915,7 @@ function renderKpiSlide1(recs,mon){
   const yr=(mon.match(/^\d+년/)||['26년'])[0];
   const mon12=Array.from({length:12},(_,i)=>`${yr}${i+1}월`);
   const lbl12=Array.from({length:12},(_,i)=>`${i+1}월`);
-  const allMons=monthList().filter(m=>m<=mon);
+  const allMons=monthList().filter(m=>monKey(m)<=monKey(mon));
   const mlbl=allMons.map(m=>m.replace(/^\d+년/,''));
   const _k2v=new Set(DB.발생2||['NQ5']);
   const isK1=r=>!LOCS.some(l=>r[l]==1)&&(r.발생==1||(!r.발생&&!_k2v.has(r.차종)));
@@ -2396,7 +2399,7 @@ async function dlKpiPptx(){
   const btn=document.getElementById('kpiPptxBtn');
   btn.disabled=true;btn.textContent='생성 중...';
   try{
-    const allMons=monthList().filter(m=>m<=mon);
+    const allMons=monthList().filter(m=>monKey(m)<=monKey(mon));
     const recs=DB.months[mon].filter(r=>!r['단품만 요청']);
     const allRecs=DB.months[mon];
     const ytd=allMons.flatMap(m=>DB.months[m]||[]).filter(r=>!r['단품만 요청']);
