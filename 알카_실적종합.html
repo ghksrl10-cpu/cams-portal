@@ -509,10 +509,12 @@
               <div>앗세이 / BPR / 번호만 나열</div>
               <div>전장제외 + 풀범퍼 (완성품 기준)</div>
               <div>그릴·가니쉬가 불량 위치로만 나오면 ASSY <span style="color:#64748b">(예: 그릴 긁힘, R그릴 찍힘, 라디에이터그릴 찍힘 알카 요청, 가니쉬 크랙)</span></div>
-              <div style="color:#f59e0b;font-weight:700;margin-top:8px;margin-bottom:4px">❌ 미등록 (목록 외 품목 전수 차단):</div>
-              <div><b style="color:#fcd34d">스키드·몰딩·가니쉬·그릴 외 단품은 전부 미등록</b></div>
-              <div>예: FOG커버 / 코너레이더(레이다) / 센서 / PDW / UWB / 빽빔 → 신청 와도 입력 안 함</div>
-              <div style="font-size:11px;color:#64748b">※ "센서부 찍힘"처럼 불량 위치 설명은 정상 등록됨</div>
+              <div style="color:#f59e0b;font-weight:700;margin-top:8px;margin-bottom:4px">📦 단품 기타 (목록 외 품목):</div>
+              <div><b style="color:#fcd34d">스키드·몰딩·가니쉬·그릴 외 단품 → 단품으로 등록, KPI 단품 '기타'에 집계</b></div>
+              <div>예: 카메라 / 넘버플레이트(번호판) / FOG커버 / 코너레이더(레이다) / 센서 / PDW / UWB / 빽빔</div>
+              <div>등록 시 파싱 오류 칸에 "목록 외 품목 — 단품 기타로 넣음" 표시</div>
+              <div style="font-size:11px;color:#64748b">※ 불량 사유 '기타'(변형·굴곡·파손 등)와는 별개</div>
+              <div style="font-size:11px;color:#64748b">※ "센서부 찍힘"처럼 불량 위치 설명은 ASSY로 등록됨 (카메라·센서는 달라고 할 때만 단품)</div>
             </div>
           </div>
 
@@ -976,10 +978,24 @@ function gG(c){
 function gL(c){for(const[n,ks] of LOCATION_MAP)for(const k of ks)if(c.includes(k))return n;return null;}
 function gD(c){for(const[n,ks] of DEFECTS)for(const k of ks)if(c.includes(k))return n;return '';}
 function isSingle(c){
+  if(gExtra(c))return true;
   // BPR/전장제외/앗세이 맥락이면 단품 언급(불량위치 설명)이 있어도 ASSY
   if(/앗세이|ASSY|BPR|전장\s*제외|풀\s*아세이/i.test(c))return false;
   return !!gPart(c);
 }
+// 목록 외 품목 → 단품 '기타'로 등록 (KPI 단품 기타에 집계, 불량 사유 '기타'와 별개) — 261204 형님 확정
+//  예전엔 미등록(차단)이었음. 센서·카메라는 그 부품을 달라고 할 때만 (센서부 찍힘 = 불량 위치 → ASSY)
+const _EXTRA=[
+  ['카메라',/카메라\s*(?:만|하나|한\s*개|\d+\s*개|보내|요청|신청)/],
+  ['넘버플레이트',/넘버\s*플레이트|번호판/],
+  ['FOG커버',/FOG\s*(?:커버|카바|COVER)|포그\s*커버/i],
+  ['코너레이더',/코너\s*레이[더다]?/],
+  ['PDW',/PDW/i],['UWB',/UWB/i],
+  ['빽빔',/빽빔|백빔/],
+  ['센서',/PDC\s*센서|센서\s*(?:만|하나|한\s*개|\d+\s*개|보내)/],
+];
+const EXTRA_PARTS=_EXTRA.map(e=>e[0]);
+function gExtra(c){for(const[n,re] of _EXTRA)if(re.test(c))return n;return '';}
 function gPart(c){
   // 그릴·가니쉬는 그 부품을 달라고 할 때만 단품 ("그릴만", "그릴 하나", "가니쉬 만", "어퍼가니쉬 하나")
   //  불량 위치로만 나오면 ASSY ("그릴 긁힘", "R그릴 찍힘", "라디에이터그릴 찍힘 … 알카 요청", "가니쉬 크랙") — 261109 형님 확정
@@ -989,7 +1005,7 @@ function gPart(c){
   if(c.includes('스키드'))return '스키드';
   if(/그릴/.test(c)&&asked('그릴'))return '그릴';
   if(c.includes('몰딩'))return '리어몰딩';
-  return '';
+  return gExtra(c);
 }
 function defVeh(c,s){const t=c+s;if(t.includes('1공장'))return 'SP3';if(t.includes('2공장'))return 'NQ5';return '?';}
 function normV(v){const u=v.toUpperCase().replace(/\s+/g,'');if(u==='셀토스')return 'SP3';if(u.startsWith('NQ'))return 'NQ5';if(u.startsWith('OV'))return 'OV1';if(u.startsWith('SP3'))return 'SP3';return u;}
@@ -1067,16 +1083,12 @@ function isAlka(c,s){
   if(s.startsWith('디에프_'))return false;
   const skip=['출하됐습니다','출하됬습니다','알카진행하겠습니다','취소해주세요','총검 측정','알겠습니다','입고 안됌','업체직원부재','폼 말씀','측정용 범퍼','검사구 측정','알카 취소','수정했습니다','나갔습니다','사양같은지','AMEW','AMAW','그릴이 다르','센서3호차','보내주시면'];
   if(skip.some(p=>c.includes(p)))return false;
-  // 비승인 품목이 '요청 대상'일 때만 차단 (센서부=불량위치는 통과)
-  if(/코너\s*레이더?|코너레이다|FOG\s*커버|포그커버|FOG\s*카바|FOG\s*COVER|PDW|UWB|빽빔|백빔|넘버\s*플레이트|번호판/i.test(c))return false;
-  if(/PDC\s*센서|센서\s*(하나|한\s*개|\d+\s*개)|센서\s*보내/.test(c))return false;
   const _ap=/몰딩|스키드|어퍼가니쉬|가니쉬|라디에이터그릴|그릴/.test(c);
   const _as=/앗세이|assy|전장제외|전장 제외|BPR/i.test(c);
   const _vn=/\b\d{4}\b/.test(c)||/\b\d{3,4}\s*번/.test(c)||/\b\d{3}\s*,\s*\d{3}\b/.test(c);
   const _bc=/프런트|프론트|FRT|frt|리어|RR(?!\w)/i.test(c);
   const _sq=/(하나|한\s*개|1\s*개)/.test(c);
-  if(!_ap&&!_as&&!_vn&&!(_bc&&!_sq))return false;
-  if(c.includes('센서 보내주세요')&&!c.includes('알카'))return false;
+  if(!_ap&&!_as&&!_vn&&!(_bc&&!_sq)&&!gExtra(c))return false;
   // 띄어쓰기 달라도 신청으로 본다 ("요청 합니다", "보내 주세요" — 261204)
   return /알카\s*(신청|요청|공유|입니다)|R\/?C\s*신청|요청\s*합니다|요청\s*드립니다|신청\s*합니다|보내\s*주세요/i.test(c);
 }
@@ -1142,7 +1154,8 @@ function _buildRecs(content,sender,day,time,pcnt,recs){
     if(/기아/.test(content)&&g!=='기아')flag(`카톡에 '기아' 문구가 있는데 귀책 ${g}로 넣음`);
     else if(!single)flag(`귀책 표기 없음 — ${g}로 넣음`);
   }
-  if(part&&/알카\s*(신청|요청)|R\/?C\s*신청|~\s*RC/i.test(content))flag(`'${part}' 단품으로 넣었는데 알카/RC 신청 문구 — 단품인지 ASSY인지 확인`);
+  if(EXTRA_PARTS.includes(part))flag(`목록 외 품목(${part}) — 단품 기타로 넣음`);
+  else if(part&&/알카\s*(신청|요청)|R\/?C\s*신청|~\s*RC/i.test(content))flag(`'${part}' 단품으로 넣었는데 알카/RC 신청 문구 — 단품인지 ASSY인지 확인`);
   const only=content.match(/([가-힣A-Za-z]+)\s*만\s*(?:하나만?\s*)?보내/);
   if(only&&!/몰딩|스키드|가니쉬|그릴/.test(only[1]))flag(`'${only[1]}' 단품 — 등록 대상인지 확인`);
   const nw=content.match(/(\d+|한|두|세|네|다섯)\s*대(?!차)/);
@@ -1188,8 +1201,7 @@ function parseChat(text){
       // 알카가 될 만한 메시지(번호·차종·알카 문구)인데 등록 안 되는 경우 → 이유와 함께 띄운다
       const looksAlka=!isDF&&(cntNums(content)>0||_VEH_RE.test(content)||/알카|R\/?C\s*신청/i.test(content));
       if(day&&looksAlka&&!isAlka(content,sender)){
-        const blk=content.match(/코너\s*레이[더다]?|FOG\s*커버|포그커버|FOG\s*카바|FOG\s*COVER|PDW|UWB|빽빔|백빔|넘버\s*플레이트|번호판|PDC\s*센서|센서/i);
-        skip({...base,reason:blk?`미등록(목록 외 품목): ${blk[0]} → 등록 안 함`:'알카 신청·요청 문구 없음 → 문의·확인 메시지로 보고 등록 안 함'});
+        skip({...base,reason:'알카 신청·요청 문구 없음 → 문의·확인 메시지로 보고 등록 안 함'});
         continue;
       }
       if(day&&isAlka(content,sender)){
@@ -1324,7 +1336,7 @@ function showPreview(src){
     const mkVOpts=(sel)=>VEHICLES.map(v=>`<option value="${v}"${v===sel?' selected':''}>${v}</option>`).join('')+`<option value="?"${'?'===sel?' selected':''}>?</option>`;
     const mkIOpts=(sel)=>['FRT','RR','?'].map(v=>`<option value="${v}"${v===sel?' selected':''}>${v}</option>`).join('');
     const mkGOpts=(sel)=>['기아','캠스','부영'].map(v=>`<option value="${v}"${v===sel?' selected':''}>${v}</option>`).join('');
-    const mkPOpts=(sel)=>['','리어몰딩','스키드','어퍼가니쉬','그릴'].map(v=>`<option value="${v}"${v===(sel||'')?' selected':''}>${v||'(ASSY)'}</option>`).join('');
+    const mkPOpts=(sel)=>['','리어몰딩','스키드','어퍼가니쉬','그릴',...EXTRA_PARTS].map(v=>`<option value="${v}"${v===(sel||'')?' selected':''}>${v||'(ASSY)'}</option>`).join('');
     const curLoc=r=>LOCS.find(l=>r[l]==1)||'';
     const mkLOpts=(sel)=>['',...LOCS].map(v=>`<option value="${v}"${v===sel?' selected':''}>${v||'(없음)'}</option>`).join('');
     const items=errs.map(({r,i})=>`<div class="warn-item" id="wi-${i}" style="display:flex;flex-direction:column;gap:5px">`
