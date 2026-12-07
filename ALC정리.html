@@ -1010,7 +1010,9 @@ async function doConvert(){
 
   // 선택 파일들 서버에서 파싱
   for(const f of selectedFiles){
-    if(f.rows) continue; // 이미 파싱됨
+    // 변환할 때마다 파일을 새로 읽는다. 예전 결과를 재사용하면 엑셀 파일이 바뀌었거나
+    // 읽는 규칙이 고쳐져도 옛 결과가 그대로 저장된다 (E00B/E007 누락이 그렇게 남았음).
+    f.rows = null;
     try{
       let res;
       if(HAS_SERVER){
