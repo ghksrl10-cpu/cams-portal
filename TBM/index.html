@@ -4,6 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>PU LINE TBM</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1F3B63">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
 <style>
   :root{
     --navy:#1F3B63;--navy2:#2b4f82;--red:#C0392B;--green:#2E7D4F;--orange:#C77F1A;
@@ -389,16 +394,30 @@
       <div class="lab">특근일</div><div class="row2"><input type="date" id="extIn" style="flex:1"><button class="btn" id="extAdd">추가</button></div><div id="extList" class="note"></div>
     </div>
     <div class="card">
-      <h2>알람 받는 법</h2>
+      <h2>알람 받기</h2>
       <label class="chk" style="border-bottom:0"><input type="checkbox" id="alarmOn"> <b>미기록 알람 켜기</b> (시범 기간엔 끄고, 정식 시행일에 켬)</label>
       <div class="note">
-        ① 폰에 <b>ntfy</b> 앱 설치 (플레이스토어 · 앱스토어)<br>
-        ② 앱에서 ＋ → 아래 채널 이름 입력 → 구독<br>
-        · <b>관리자</b>(미기록 + 문제 저장): <b id="topAdm"></b><br>
-        · <b>반장</b>(미기록): <b id="topLead"></b><br>
-        미기록 알람: 주간 07:30 · 야간 16:20 (조업 시작 30분 후). 알람 문구에는 이름 · 건강 내용이 들어가지 않습니다.
+        따로 앱 설치 없이 <b>이 TBM 앱으로 알림</b>이 옵니다. 알림 받을 기기(현장 탭 · 관리자 폰)에서 아래 버튼을 한 번 누르고 「허용」.<br>
+        · <b>반장</b>: 미기록 (주간 07:30 · 야간 16:20)<br>
+        · <b>관리자</b>: 미기록 + 문제 있는 TBM 저장 (최대 15분 뒤)<br>
+        앱으로 설치(홈 화면 아이콘)한 뒤 누르면 앱이 꺼져 있어도 옵니다. 알림 문구에는 이름 · 건강 내용이 들어가지 않습니다.
       </div>
-      <button class="btn" id="ntfyTest" style="width:100%;margin-top:10px">관리자 채널로 시험 알람 보내기</button>
+      <input id="pushName" placeholder="기기 이름 (예: 현장 탭)" style="width:100%;margin-top:10px">
+      <div class="row2" style="margin-top:8px">
+        <button class="btn" id="pushLead" style="flex:1">이 기기 = 반장 알림 받기</button>
+        <button class="btn" id="pushAdm" style="flex:1">이 기기 = 관리자 알림 받기</button>
+      </div>
+      <div id="pushMe" class="note" style="margin-top:8px"></div>
+      <div class="row2" style="margin-top:6px">
+        <button class="btn" id="pushTest" style="flex:1">이 기기로 시험 알림</button>
+        <button class="btn" id="pushOff" style="flex:1;color:var(--red)">이 기기 알림 끄기</button>
+      </div>
+      <div class="lab" style="margin-top:12px;font-weight:800">알림 받는 기기</div>
+      <div id="pushList" class="note"></div>
+      <details style="margin-top:10px"><summary class="note" style="cursor:pointer">ntfy 앱으로 받기 (예전 방식)</summary>
+        <div class="note">ntfy 앱 설치 → ＋ → 채널 구독 · 관리자 <b id="topAdm"></b> · 반장 <b id="topLead"></b></div>
+        <button class="btn" id="ntfyTest" style="width:100%;margin-top:8px">ntfy 관리자 채널로 시험 알람</button>
+      </details>
     </div>
   </div>
 </section>
@@ -447,6 +466,7 @@ const COL = 'tbm';            // 일일 TBM 기록
 const SETTINGS_DOC = 'tbm';   // settings/tbm = 명단
 const ADMIN_PIN = '103518';
 const TEST = new URLSearchParams(location.search).has('test');
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});   // 태블릿 앱 설치 · 알림용
 const NTFY = 'https://ntfy.sh/';
 const TOPIC_ADMIN = 'cams-tbm-admin-ca1e3d999e';   // 관리자 (미기록 + 문제 저장)
 const TOPIC_LEADER = 'cams-tbm-leader-ca1e3d999e'; // 반장 (미기록)
@@ -538,7 +558,15 @@ const store = {
     if (TEST) { MEM.__settings = Object.assign(MEM.__settings || {}, JSON.parse(JSON.stringify(patch))); return; }
     await db.collection('settings').doc(SETTINGS_DOC).set(Object.assign({}, patch, { updatedAt: firebase.firestore.FieldValue.serverTimestamp() }), { merge:true });
   },
-  async putRoster(r){ return this.putSettings({ roster:r }); }
+  async putRoster(r){ return this.putSettings({ roster:r }); },
+  async putPush(id, o){
+    if (TEST) { const st = MEM.__settings = MEM.__settings || {}; st.push = Object.assign({}, st.push, { [id]: o }); return; }
+    await db.collection('settings').doc(SETTINGS_DOC).set({ push: { [id]: o } }, { merge:true });
+  },
+  async delPush(id){
+    if (TEST) { if (MEM.__settings && MEM.__settings.push) delete MEM.__settings.push[id]; return; }
+    await db.collection('settings').doc(SETTINGS_DOC).update({ ['push.' + id]: firebase.firestore.FieldValue.delete() });
+  }
 };
 
 /* ===== 상태 ===== */
@@ -803,6 +831,16 @@ $('saveBtn').onclick = async () => {
     v.shift = v.shift || '주간'; v.leader = v.leader || leaderOf(v.crew); cur.leader = v.leader;
     v.savedAt = v.savedAt && !first ? v.savedAt : new Date().toISOString(); cur.savedAt = v.savedAt;   // 첫 저장 시각 유지
     v.editedAt = new Date().toISOString();
+    { const i0 = issuesOf(v);
+      if (i0.miss || i0.noncomp || i0.cond || i0.ck < CHECKS.length) {
+        const p0 = [];
+        if (i0.miss) p0.push(`미지정 ${i0.miss}`); if (i0.noncomp) p0.push(`미이행 ${i0.noncomp}`);
+        if (i0.cond) p0.push(`컨디션 ${i0.cond}`); if (i0.chg) p0.push(`변경 ${i0.chg}`);
+        p0.push(`체크 ${i0.ck}/${CHECKS.length}`);
+        v.pushMsg = { title: `${v.crew}조 ${v.shift} TBM ${first ? '저장' : '수정'} - 확인 필요`, body: `${v.date} ${v.day}일차 · ` + p0.join(' · ') };
+        v.pushSent = false;
+      } else { delete v.pushMsg; delete v.pushSent; }
+    }
     await store.put(docId(cur.crew, cur.date), v);
     const is = issuesOf(v);
     if (is.miss || is.noncomp || is.cond || is.ck < CHECKS.length) {
@@ -985,7 +1023,7 @@ function renderAdm(){
   $('admRepeat').innerHTML = rep.length ? rep.map(t => `<div class="rec"><span class="m" style="order:0">${t}</span><span class="pill p-ch">연속</span></div>`).join('') : '<div class="note">없음</div>';
   renderDays();
   $('alarmOn').checked = !!SETTINGS.alarmOn;
-  renderSpeed();
+  renderSpeed(); renderPush();
 }
 function renderSpeed(){
   const t = today(), L = speeds(), cg = segOf(t), nm = nextMove(t);
@@ -1174,6 +1212,54 @@ $('mapDate').addEventListener('change', e => { if (e.target.value) { mapDate = e
 $('mapPrev').onclick = () => { mapDate = workStep(mapDate, -1); renderMap(); };
 $('mapNext').onclick = () => { mapDate = workStep(mapDate, 1); renderMap(); };
 $('mapToday').onclick = () => { mapDate = today(); renderMap(); };
+/* ===== 알림 받기 (웹 푸시 · ntfy 없이) ===== */
+const VAPID_PUBLIC = 'BH42Ys1wnfcqfyKsgnOXMGb4jiNo_nRur_QlWom-PC4HX4-O5uOyMN-G2p6_AI1WQD1qKXm49kvSlkJ5383uzJw';
+const b64u = s => { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+const pushId = ep => { let h = 5381; for (let i = 0; i < ep.length; i++) h = ((h * 33) ^ ep.charCodeAt(i)) >>> 0; return 's' + h.toString(36); };
+const ROLE_LAB = { leader:'반장 (미기록)', admin:'관리자 (미기록 + 문제)' };
+async function mySub(){
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) return null;
+  const reg = await navigator.serviceWorker.getRegistration(); return reg ? reg.pushManager.getSubscription() : null;
+}
+async function renderPush(){
+  const P = SETTINGS.push || {}, ids = Object.keys(P);
+  $('pushList').innerHTML = ids.length ? ids.map(id => `${esc(P[id].name || '기기')} · ${ROLE_LAB[P[id].role] || P[id].role} · ${(P[id].at || '').slice(0, 10)} <a href="#" data-pdel="${id}" style="color:var(--red)">삭제</a>`).join('<br>') : '아직 없음';
+  let me = '';
+  try { const sub = await mySub(); if (sub) { const p = P[pushId(sub.endpoint)]; me = p ? `이 기기: <b>${ROLE_LAB[p.role]}</b> 알림 받는 중` : '이 기기: 알림 등록 안 됨'; } else me = '이 기기: 알림 등록 안 됨'; } catch (e) {}
+  if (!('PushManager' in window)) me = '이 브라우저는 알림을 지원하지 않습니다 (크롬 · 앱 설치 후 사용)';
+  $('pushMe').innerHTML = me;
+}
+async function pushOn(role){
+  try {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) { say('이 브라우저는 알림을 지원하지 않습니다.\n크롬에서 열거나 앱으로 설치한 뒤 눌러 주세요.'); return; }
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') { say('알림이 허용되지 않았습니다.\n브라우저(앱) 설정에서 알림을 허용해 주세요.'); return; }
+    const reg = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID_PUBLIC) });
+    const j = sub.toJSON(), id = pushId(j.endpoint);
+    const o = { role, name: ($('pushName').value || '').trim() || (/Mobi/.test(navigator.userAgent) ? '폰' : '태블릿 · PC'), at: new Date().toISOString(), sub: { endpoint: j.endpoint, keys: j.keys } };
+    await store.putPush(id, o); SETTINGS.push = Object.assign({}, SETTINGS.push, { [id]: o });
+    reg.showNotification('PU TBM 알림 등록', { body: `이 기기에서 ${ROLE_LAB[role]} 알림을 받습니다.`, icon: 'icon-192.png', badge: 'icon-192.png' });
+    renderPush();
+  } catch (e) { say('알림 등록 실패: ' + e.message); }
+}
+$('pushLead').onclick = () => pushOn('leader');
+$('pushAdm').onclick = () => pushOn('admin');
+$('pushTest').onclick = async () => {
+  try { const reg = await navigator.serviceWorker.getRegistration(); if (!reg || Notification.permission !== 'granted') { say('먼저 알림 받기를 눌러 주세요.'); return; }
+    reg.showNotification('PU TBM 시험 알림', { body: '이 기기에서 알림이 보입니다.', icon: 'icon-192.png', badge: 'icon-192.png' }); } catch (e) { say(e.message); }
+};
+$('pushOff').onclick = async () => {
+  try { const sub = await mySub(); if (!sub) { say('이 기기는 등록돼 있지 않습니다.'); return; }
+    if (!await ask('이 기기 알림을 끌까요?')) return;
+    const id = pushId(sub.endpoint); await sub.unsubscribe(); await store.delPush(id); if (SETTINGS.push) delete SETTINGS.push[id]; renderPush(); }
+  catch (e) { say('실패: ' + e.message); }
+};
+$('pushList').addEventListener('click', async e => { const a = e.target.closest('[data-pdel]'); if (!a) return; e.preventDefault();
+  if (!await ask('이 기기를 알림 목록에서 뺄까요?')) return;
+  try { await store.delPush(a.dataset.pdel); if (SETTINGS.push) delete SETTINGS.push[a.dataset.pdel]; renderPush(); } catch (err) { say('실패: ' + err.message); } });
+
 /* ===== 예외 버튼 ===== */
 function excLabel(b, c){
   const on = excOn(c);

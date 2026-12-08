@@ -2,14 +2,19 @@ name: TBM 미기록 알람
 
 on:
   schedule:
-    - cron: '30 22 * * *'   # KST 07:30 (주간 TBM 마감)
-    - cron: '20 7 * * *'    # KST 16:20 (야간 TBM 마감)
+    - cron: '30 22 * * *'              # KST 07:30 (주간 TBM 마감)
+    - cron: '20 7 * * *'               # KST 16:20 (야간 TBM 마감)
+    - cron: '*/15 21-23,0-14 * * *'    # KST 06:00~24:00 15분마다 (문제 있는 TBM 저장 → 관리자 알림)
   workflow_dispatch:
     inputs:
       test:
         description: '시험 알람만 보내기 (1)'
         required: false
         default: '1'
+
+concurrency:
+  group: tbm-alarm
+  cancel-in-progress: false
 
 jobs:
   check:
@@ -20,7 +25,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - run: pip install -q pywebpush
       - name: TBM 기록 확인
         env:
           TBM_TEST: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.test || '0' }}
+          SCHED: ${{ github.event.schedule }}
+          VAPID_PRIVATE: ${{ secrets.VAPID_PRIVATE }}
         run: python .github/tbm_alarm.py
