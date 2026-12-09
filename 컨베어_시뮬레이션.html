@@ -516,8 +516,8 @@
             <button class="btn" style="display:block;width:100%;text-align:left;font-size:12px;padding:8px 14px;border:none;border-radius:0;border-bottom:1px solid #2a2d35" onclick="document.getElementById('recoverMenu').style.display='none';if(typeof _simRestoreBackup==='function')_simRestoreBackup();else{const b=localStorage.getItem('conv_struct_2_0_backup');if(!b){alert('백업 없음');return;}if(confirm('백업으로 복원?')){localStorage.setItem('conv_struct_2_0',b);loadLineData();init2D();}}">↩ 백업복원</button>
             <button class="btn" style="display:block;width:100%;text-align:left;font-size:12px;padding:8px 14px;border:none;border-radius:0;border-bottom:1px solid #2a2d35;color:#a78bfa" onclick="document.getElementById('recoverMenu').style.display='none';recoverFromScenario()">📋 시나리오 복구</button>
             <button class="btn" style="display:block;width:100%;text-align:left;font-size:12px;padding:8px 14px;border:none;border-radius:0;border-bottom:1px solid #2a2d35;color:#f87171" onclick="document.getElementById('recoverMenu').style.display='none';recoverFromFirebase()">☁ 클라우드 복구</button>
-            <button class="btn warn" style="display:block;width:100%;text-align:left;font-size:12px;padding:8px 14px;border:none;border-radius:0;border-bottom:1px solid #2a2d35" onclick="document.getElementById('recoverMenu').style.display='none';if(confirm('현재 데이터를 백업 후 기본값으로 초기화합니다. 계속할까요?')){const cur=localStorage.getItem('conv_struct_2_0');if(cur)localStorage.setItem('conv_struct_2_0_backup',cur);localStorage.setItem('conv_struct_2_0',JSON.stringify(JSON.parse(JSON.stringify(DEF_CPAD))));loadLineData();init2D();if(typeof _simPushCloud==='function')_simPushCloud();alert('백업 저장 완료.');}">🔁 기본값 초기화</button>
-            <button class="btn" style="display:block;width:100%;text-align:left;font-size:12px;padding:8px 14px;border:none;border-radius:0;color:#f87171" onclick="document.getElementById('recoverMenu').style.display='none';if(confirm('저장된 로컬 데이터를 지우고 코드 기본값으로 복구합니다.')){localStorage.removeItem('conv_struct_2_0');loadLineData();init2D();alert('✅ 복구 완료!');}">🔄 기본값 복구</button>
+            <button class="btn warn" style="display:block;width:100%;text-align:left;font-size:12px;padding:8px 14px;border:none;border-radius:0;border-bottom:1px solid #2a2d35" onclick="document.getElementById('recoverMenu').style.display='none';if(!camsRequireAdmin())return;if(confirm('현재 데이터를 백업 후 기본값으로 초기화합니다. 계속할까요?')){const cur=localStorage.getItem('conv_struct_2_0');if(cur)localStorage.setItem('conv_struct_2_0_backup',cur);localStorage.setItem('conv_struct_2_0',JSON.stringify(JSON.parse(JSON.stringify(DEF_CPAD))));loadLineData();init2D();if(typeof _simPushCloud==='function')_simPushCloud();alert('백업 저장 완료.');}">🔁 기본값 초기화</button>
+            <button class="btn" style="display:block;width:100%;text-align:left;font-size:12px;padding:8px 14px;border:none;border-radius:0;color:#f87171" onclick="document.getElementById('recoverMenu').style.display='none';if(!camsRequireAdmin())return;if(confirm('저장된 로컬 데이터를 지우고 코드 기본값으로 복구합니다.')){localStorage.removeItem('conv_struct_2_0');loadLineData();init2D();alert('✅ 복구 완료!');}">🔄 기본값 복구</button>
           </div>
         </div>
         <button class="btn" style="font-size:13px;padding:6px 14px" onclick="exportSimConfig()">💾 내보내기</button>
@@ -1313,7 +1313,7 @@ function undoDelRow(){
   document.getElementById('lineSaveNote').textContent='복구 완료';
   setTimeout(()=>document.getElementById('lineSaveNote').textContent='',2000);
 }
-function resetRows(){if(!confirm('초기화하시겠습니까?'))return;state[curLine][curSub]={rows:makeRows(curLine,curSub)};render();}
+function resetRows(){if(!camsRequireAdmin())return;if(!confirm('초기화하시겠습니까?'))return;state[curLine][curSub]={rows:makeRows(curLine,curSub)};render();}
 
 /* ─── 기아 인정표 C/T 계산기 ─────────────────── */
 let _ctCalcIdx=-1;
@@ -3082,11 +3082,21 @@ buildStabs();render();loadLineData();renderMain();renderScen();calcPitch();rende
   else{showView(lv);}
 })();
 
+// ===== 관리자 (기록이 지워지는 초기화는 관리자 김환기만) =====
+// 포털이 cams_auth 로 admin 여부를 보낸다. 관리자 PC 로컬 서버(8767)로 연 화면도 관리자.
+var _camsAdmin = (location.port === '8767');
+function camsRequireAdmin(){
+  if(_camsAdmin) return true;
+  alert('🔒 기록이 지워지는 초기화는 관리자(김환기)만 할 수 있습니다.');
+  return false;
+}
+
 window.addEventListener('message', e => {
   if (!e.data) return;
   if (e.data.type === 'cams_theme') { document.body.classList.toggle('dark', !!e.data.dark); _syncDarkToggle(); return; }
   if (e.data.type === 'cams_auth') {
     const { name, dept } = e.data;
+  if (e.origin === location.origin) _camsAdmin = (location.port === '8767') || !!e.data.admin;   // 같은 포털 주소에서 온 것만 믿음
     _currentUser = { name: name || '', dept: dept || '' };
     const av = name ? name.charAt(0) : '?';
     document.getElementById('userAv').textContent = av;

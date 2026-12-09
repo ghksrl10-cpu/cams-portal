@@ -2572,6 +2572,7 @@ function saveSettings(){
   alert('저장되었습니다.');
 }
 function resetSettings(){
+  if(!camsRequireAdmin()) return;
   if(!confirm('기본값으로 초기화할까요?'))return;
   DEFECTS=DEFAULT_DEFECTS;DB.defects=null;saveDB();renderDefList();
 }
@@ -2723,11 +2724,21 @@ showView('main');
   }catch(e){console.warn('server backup skip',e);}
 })();
 
+// ===== 관리자 (기록이 지워지는 초기화는 관리자 김환기만) =====
+// 포털이 cams_auth 로 admin 여부를 보낸다. 관리자 PC 로컬 서버(8767)로 연 화면도 관리자.
+var _camsAdmin = (location.port === '8767');
+function camsRequireAdmin(){
+  if(_camsAdmin) return true;
+  alert('🔒 기록이 지워지는 초기화는 관리자(김환기)만 할 수 있습니다.');
+  return false;
+}
+
 window.addEventListener('message', e => {
   if (!e.data) return;
   if (e.data.type === 'cams_theme') { document.body.classList.toggle('dark', !!e.data.dark); return; }
   if (e.data.type !== 'cams_auth') return;
   const { name, dept } = e.data;
+  if (e.origin === location.origin) _camsAdmin = (location.port === '8767') || !!e.data.admin;   // 같은 포털 주소에서 온 것만 믿음
   const av = document.getElementById('userAv');
   const un = document.getElementById('userName');
   const ud = document.getElementById('userDept');
