@@ -588,7 +588,22 @@ async function pickAlcFolder(){
 
 // ===== 실행 모드 =====
 // 로컬 파이썬 서버가 config를 주입하면 서버 모드, 아니면 브라우저(웹 공유) 모드
-const HAS_SERVER = !!window._INIT_CFG;
+// 포털(GitHub Pages)에서 열려도 이 PC 에 로컬 서버(8767)가 떠 있으면 서버 모드로 쓴다.
+// 웹 모드는 브라우저가 엑셀을 직접 읽는데, 회사 DRM(S-1PS)이 그걸 '파일반출'로 막는다.
+let HAS_SERVER = !!window._INIT_CFG;
+async function probeLocalServer(){
+  if(HAS_SERVER || !API) return;              // 이미 서버 모드거나, 로컬 서버가 직접 연 페이지
+  const ctl = new AbortController();
+  const t = setTimeout(()=>ctl.abort(), 8000); // 브라우저가 '로컬 네트워크 허용'을 물을 수 있어 넉넉히
+  try{
+    const r = await fetch(API + '/api/alc-config', {signal: ctl.signal});
+    if(r.ok){
+      const d = await r.json();
+      if(d && Array.isArray(d.models)){ window._INIT_CFG = d; HAS_SERVER = true; }
+    }
+  }catch(e){ /* 서버 없음 -> 웹 모드 (다른 사람 PC) */ }
+  finally{ clearTimeout(t); }
+}
 const LS_KEY = 'alc_cfg_v1';
 const WEB_DEFAULT_CFG = { models: [
   {name:'NQ5',nq:'NQ5',code:'NQ',series:'25'},{name:'SP2',nq:'SP2'},{name:'SP3',nq:'SP3',code:'1S',series:'25'},
@@ -601,7 +616,8 @@ function applyModeUI(){
   const banner = document.getElementById('convFolderBanner');
   if(banner){
     banner.innerHTML = '<span style="color:var(--mut)">🌐 웹 모드</span>'
-      + '<span style="color:#60a5fa;font-weight:600">파일을 직접 선택해 변환하고, 결과는 다운로드됩니다</span>';
+      + '<span style="color:#60a5fa;font-weight:600">파일을 직접 선택해 변환하고, 결과는 다운로드됩니다</span>'
+      + '<span style="color:var(--mut);font-size:12px;margin-left:8px">회사 DRM 파일은 웹 모드에서 막힙니다. 이 PC에서 로컬 서버(8767)가 켜져 있으면 자동으로 연결됩니다</span>';
   }
   const sub = document.getElementById('filePickSub');
   if(sub) sub.textContent = 'xlsx 파일 선택 (여러 개 가능)';
@@ -1173,6 +1189,7 @@ function toast(msg){
 
 // 초기 렌더
 (async function init(){
+  await probeLocalServer();   // 포털에서도 로컬 서버가 있으면 서버 모드
   try{ await loadCfg(); }catch(e){ console.error(e); }
   applyModeUI();
   renderDash();
