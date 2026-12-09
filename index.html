@@ -428,7 +428,8 @@ function sendThemeToFrame(frame) {
 function sendAuthToFrame(frame) {
   const auth = getAuth();
   if (auth && frame.contentWindow) {
-    frame.contentWindow.postMessage({ type: 'cams_auth', name: auth.name, dept: auth.dept }, '*');
+    // admin: 관리자(김환기, ADMIN_ID)만 도구 설정을 바꿀 수 있게 도구에 알려준다 (ALC 정리)
+    frame.contentWindow.postMessage({ type: 'cams_auth', name: auth.name, dept: auth.dept, admin: auth.id === ADMIN_ID }, '*');
   }
 }
 

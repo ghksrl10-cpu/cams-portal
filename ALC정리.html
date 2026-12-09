@@ -549,6 +549,7 @@ function renderAlcFolderUI(){
   if(info) info.textContent = folder ? '현재 경로: '+folder : '※ 경로 미설정';
 }
 async function saveAlcFolder(){
+  if(!requireAdmin()) return;
   const val = document.getElementById('alcFolderInput').value.trim();
   if(!val){ toast('경로를 입력하세요'); return; }
   _cfg.alcFolder = val;
@@ -564,6 +565,7 @@ function renderSaveFolderUI(){
   if(info) info.textContent = folder ? '현재 경로: '+folder : '※ 경로 미설정';
 }
 async function saveSaveFolder(){
+  if(!requireAdmin()) return;
   const val = document.getElementById('saveFolderInput').value.trim();
   if(!val){ toast('경로를 입력하세요'); return; }
   _cfg.saveFolder = val;
@@ -572,6 +574,7 @@ async function saveSaveFolder(){
   toast('✅ 저장 경로 설정 완료');
 }
 async function pickSaveFolder(){
+  if(!requireAdmin()) return;
   const current = document.getElementById('saveFolderInput').value.trim() || (_cfg.saveFolder||'');
   const res = await apiFetch('/api/pick-folder',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initial:current})});
   const j = await res.json();
@@ -579,11 +582,37 @@ async function pickSaveFolder(){
   document.getElementById('saveFolderInput').value = j.path;
 }
 async function pickAlcFolder(){
+  if(!requireAdmin()) return;
   const current = document.getElementById('alcFolderInput').value.trim() || (_cfg.alcFolder||'');
   const res = await apiFetch('/api/pick-folder',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initial:current})});
   const j = await res.json();
   if(!j.ok) return;
   document.getElementById('alcFolderInput').value = j.path;
+}
+
+// ===== 관리자 =====
+// 설정(차종 추가·삭제, 출력코드, 시리즈, 경로)은 관리자(김환기, 사번 103518)만 바꾼다.
+// 포털이 로그인 정보와 함께 admin 여부를 보내준다(cams_auth). 로컬 서버가 직접 연 페이지는
+// 관리자 PC 에만 있으므로 관리자로 본다 (다른 PC 설치 묶음에는 이 페이지가 없다).
+let IS_ADMIN = (location.port === '8767');
+function requireAdmin(){
+  if(IS_ADMIN) return true;
+  toast('🔒 설정은 관리자(김환기)만 변경할 수 있습니다');
+  return false;
+}
+function applyAdminUI(){
+  const wrap = document.querySelector('#view-settings .settings-wrap');
+  if(!wrap) return;
+  let note = document.getElementById('adminNote');
+  if(!IS_ADMIN){
+    if(!note){
+      note = document.createElement('div'); note.id = 'adminNote';
+      note.style.cssText = 'background:var(--hd);border:1px solid var(--bd);border-left:3px solid #f59e0b;border-radius:8px;padding:10px 14px;margin-bottom:14px;font-size:13px';
+      note.innerHTML = '🔒 설정은 <b>관리자(김환기)</b>만 변경할 수 있습니다. 보기만 가능합니다.';
+      wrap.prepend(note);
+    }
+  } else if(note) note.remove();
+  wrap.querySelectorAll('input,select,textarea,button').forEach(el => { el.disabled = !IS_ADMIN; });
 }
 
 // ===== 실행 모드 =====
@@ -715,7 +744,7 @@ function showView(id){
   });
   if(id==='dash') renderDash();
   if(id==='conv') renderConvModelSelect();
-  if(id==='settings'){ renderModelList(); renderAlcFolderUI(); renderSaveFolderUI(); }
+  if(id==='settings'){ renderModelList(); renderAlcFolderUI(); renderSaveFolderUI(); applyAdminUI(); }
   closeSide();
 }
 function openSide(){ document.getElementById('side').classList.add('open'); document.getElementById('scrim').style.display='block'; }
@@ -801,8 +830,10 @@ function renderModelList(){
       <button class="btn sm dan" onclick="delModel(${i})">🗑️</button>`;
     el.appendChild(div);
   });
+  applyAdminUI();
 }
 function saveSeries(i){
+  if(!requireAdmin()) return;
   const code = document.getElementById('code_'+i).value.trim();
   const val = document.getElementById('series_'+i).value.trim();
   models[i].code = code || models[i].nq;
@@ -811,6 +842,7 @@ function saveSeries(i){
   toast(`✅ ${models[i].nq} → 출력코드: ${models[i].code}, 시리즈: ${val||'없음'}`);
 }
 function addModel(){
+  if(!requireAdmin()) return;
   const nq = document.getElementById('newModelNQ').value.trim();
   if(!nq){ toast('차종을 입력하세요'); return; }
   if(models.find(m=>m.nq===nq)){ toast('이미 등록된 차종입니다'); return; }
@@ -821,10 +853,12 @@ function addModel(){
   toast('✅ 차종 추가 완료: '+nq);
 }
 function delModel(i){
+  if(!requireAdmin()) return;
   if(!confirm(`'${models[i].name}' 차종을 삭제하시겠습니까?`)) return;
   models.splice(i,1); saveModels(); renderModelList(); toast('삭제됨');
 }
 function editModel(i){
+  if(!requireAdmin()) return;
   const newNq = prompt('차종', models[i].nq);
   if(!newNq) return;
   models[i].name = newNq.trim();
@@ -1212,6 +1246,11 @@ window.addEventListener('message', e => {
   if (un) un.textContent = name || '-';
   if (ud) ud.textContent = dept || '캠스 담당자';
   if (hu) hu.textContent = '생산팀 · ' + (name || '') + 'PM';
+  // 관리자 여부: 같은 포털 주소에서 온 메시지만 믿는다 (다른 사이트가 끼워 넣어 흉내내는 것 방지)
+  if (e.origin === location.origin) {
+    IS_ADMIN = (location.port === '8767') || !!e.data.admin;
+    applyAdminUI();
+  }
 });
 window.parent.postMessage({ type: 'cams_request_theme' }, '*');
 </script>
@@ -1248,16 +1287,23 @@ window.parent.postMessage({ type: 'cams_request_theme' }, '*');
   }
 
   const score=m=>(+m.frtCount||0)+(+m.rrCount||0)+(m.lastFrt?1:0)+(m.lastRr?1:0);
-  // 차종 단위 병합: 양쪽 차종 모두 보존, 같은 차종은 진행도가 큰 쪽 채택
-  function merge(a,b){
-    const m=new Map();
-    [...(a||[]),...(b||[])].forEach(x=>{
-      if(!x||!x.name) return;
-      const prev=m.get(x.name);
-      if(!prev || score(x)>score(prev)) m.set(x.name,x);
+  const SET_KEYS=['name','nq','code','series'];                                   // 관리자만 바꾸는 설정
+  const STAT_KEYS=['lastFrt','frtCount','lastRr','rrCount','lastMerged','mergedCount']; // 변환 진행이력
+  // 차종 목록·설정은 base 쪽(관리자가 쓸 땐 내 것, 그 외엔 클라우드)을 그대로 따르고,
+  // 진행이력(건수·날짜)만 차종별로 더 진행된 쪽을 쓴다.
+  // (예전 '아무나 합치기'는 관리자가 지운 차종이 되살아나고, 바꾼 출력코드가 덮일 수 있었다)
+  function merge(base, other){
+    const om=new Map((other||[]).filter(x=>x&&x.name).map(x=>[x.name,x]));
+    return (base||[]).filter(x=>x&&x.name).map(x=>{
+      const o=om.get(x.name), out={};
+      SET_KEYS.forEach(k=>{ if(x[k]!=null && x[k]!=='') out[k]=x[k]; });
+      const st=(o && score(o)>score(x)) ? o : x;
+      STAT_KEYS.forEach(k=>{ if(st[k]!=null) out[k]=st[k]; });
+      return out;
     });
-    return [...m.values()];
   }
+  const isAdmin=()=> (typeof IS_ADMIN!=='undefined') && IS_ADMIN;
+  let _pendingAdmin=false;   // 관리자 수정분을 올리기 전에는 클라우드 값으로 되돌리지 않는다
 
   // 실시간 구독: 다른 기기의 변경이 새로고침 없이 즉시 반영된다
   function watch(){
@@ -1268,7 +1314,8 @@ window.parent.postMessage({ type: 'cams_request_theme' }, '*');
         const local=(typeof models!=='undefined')?models:[];
         if(!snap.exists){ _ready=true; stat('☁ 최초 업로드 중…','#2563eb'); push(); return; }
         const cloud=JSON.parse(snap.data().json||'[]');
-        const merged=merge(local,cloud);
+        if(_pendingAdmin){ _ready=true; return; }
+        const merged=merge(cloud,local);   // 목록·설정은 클라우드(=관리자) 기준
         if(typeof models!=='undefined' && JSON.stringify(merged)!==JSON.stringify(local)){
           models.length=0; merged.forEach(x=>models.push(x));
           if(typeof _cfg!=='undefined') _cfg.models=models;
@@ -1288,13 +1335,17 @@ window.parent.postMessage({ type: 'cams_request_theme' }, '*');
   function push(){
     if(!db||!_ready) return;
     clearTimeout(_t);
+    if(isAdmin()) _pendingAdmin=true;
     _t=setTimeout(async()=>{
       const local=(typeof models!=='undefined')?models:[];
-      if(!local.length){ stat('☁ 동기화 준비됨','#6b7280',true); return; }
+      if(!local.length){ _pendingAdmin=false; stat('☁ 동기화 준비됨','#6b7280',true); return; }
       try{
         const snap=await db.collection(COL).doc(DOC).get();
         const cloud=snap.exists?JSON.parse(snap.data().json||'[]'):[];
-        const merged=merge(local,cloud);
+        if(!isAdmin() && !snap.exists){ return; }   // 비관리자는 문서를 새로 만들지 않는다
+        // 관리자: 목록·설정은 내 것 기준 / 그 외: 클라우드 목록·설정 그대로, 진행이력만 갱신
+        const merged=isAdmin() ? merge(local,cloud) : merge(cloud,local);
+        if(JSON.stringify(merged)===JSON.stringify(cloud)){ _pendingAdmin=false; stat('☁ 동기화됨','#16a34a',true); return; }
         // 덮어쓰기 직전 기존본을 backup 문서로 대피 (내용이 있을 때만)
         if(snap.exists && (cloud||[]).length){
           try{ await db.collection(COL).doc('backup').set({
@@ -1304,9 +1355,11 @@ window.parent.postMessage({ type: 'cams_request_theme' }, '*');
         await db.collection(COL).doc(DOC).set({json:JSON.stringify(merged),at:Date.now()});
         stat('☁ 저장됨','#16a34a',true);
       }catch(e){ console.warn('[alc sync] push 실패',e); stat('⚠ 저장 실패','#dc2626'); }
+      finally{ _pendingAdmin=false; }
     },1200);
   }
   window._alcPush=push;
+  window._alcMergeForTest=merge;
 
   window.addEventListener('load',()=>{
     if(typeof firebase==='undefined') return;
